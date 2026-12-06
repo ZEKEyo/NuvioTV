@@ -80,14 +80,14 @@ jobs:
       - name: Build
         run: >
           ./gradlew --build-cache --parallel
-          :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
-          :app:assembleFullRelease --stacktrace
+          :app:testPlaystoreReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
+          :app:assemblePlaystoreRelease --stacktrace
 
       - name: Publish release for Obtainium
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=$(ls app/build/outputs/apk/full/release/*universal*.apk | head -1)
+          apk=$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)
           cp "$apk" nuvio-cleanstream.apk
           tag="cleanstream-${{ github.run_number }}"
           gh release create "$tag" nuvio-cleanstream.apk \
