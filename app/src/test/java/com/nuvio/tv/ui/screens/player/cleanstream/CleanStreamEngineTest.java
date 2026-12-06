@@ -1,0 +1,121 @@
+package com.nuvio.tv.ui.screens.player.cleanstream;
+
+import static org.junit.Assert.assertTrue;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import org.junit.Test;
+
+/** Clean Stream decision logic: matching, subtitle parsing, word placement, scheduling, PCM muting. */
+public class CleanStreamEngineTest {
+    static void check(String name, boolean ok, Object detail) {
+        assertTrue(name + " -> " + detail, ok);
+    }
+    static long ms(double s) { return Math.round(s * 1_000_000); }
+    static HeardWord w(String t, double s, double e) { return new HeardWord(ms(s), ms(e), t); }
+    static String r(List<long[]> l) { if (l == null) return "null"; StringBuilder sb = new StringBuilder(); for (long[] x : l) sb.append("[").append(x[0]/1000).append("-").append(x[1]/1000).append("]"); return sb.toString(); }
+    static boolean covers(List<long[]> l, double s, double e) { if (l == null) return false; for (long[] x : l) if (x[0] <= ms(s) && x[1] >= ms(e)) return true; return false; }
+
+    @Test
+    public void endToEnd() {
+        ProfanityMatcher m = ProfanityMatcher.standard();
+        check("matcher f-word", m.contains("What the fuck?"), "");
+        check("matcher no false hit class/pass/Scunthorpe", !m.contains("Hello class, pass. Scunthorpe"), "");
+        check("matcher masked f**k", m.contains("that is f**k"), "");
+        check("matcher stars ****", m.contains("What the **** is this"), "");
+        check("matcher motherfucking", m.contains("You motherfucking idiot"), "");
+        check("censor keeps spacing", m.censor("holy shit, man").equals("holy ****, man"), m.censor("holy shit, man"));
+
+        String srt = "1\n00:00:01,000 --> 00:00:01,877\nWhat the **** is this?\n\n2\n00:00:01,877 --> 00:00:03,123\nWhat the **** is this?⁠\n\n3\n00:00:03,123 --> 00:00:04,000\nWhat the **** is this?\n\n4\n00:00:05,000 --> 00:00:07,000\n<i>Hello</i> there.\n";
+        List<CleanCue> cues = CleanCue.parse(srt);
+        check("addon splits joined", cues.size() == 2 && cues.get(0).startUs == ms(1) && cues.get(0).endUs == ms(4), cues);
+        check("marker span kept", cues.get(0).markerSpans.size() == 1 && cues.get(0).markerSpans.get(0)[0] == ms(1.877), cues.get(0).markerSpans.size());
+        check("tags stripped", cues.get(1).text.equals("Hello there."), cues.get(1).text);
+        List<CleanCue> vtt = CleanCue.parse("WEBVTT\n\n00:01.000 --> 00:02.500 align:start\nShit happens\n");
+        check("vtt parse", vtt.size() == 1 && vtt.get(0).endUs == ms(2.5), vtt);
+        List<CleanCue> ass = CleanCue.parse("[Script Info]\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,,0,0,0,,{\\i1}Damn it,{\\i0} you bastard\n");
+        check("ass parse", ass.size() == 1 && ass.get(0).text.equals("Damn it, you bastard"), ass);
+
+        // Long line, swear late. Position-guessing would put it at ~70% = 5.2s; really spoken at 7.1s.
+        String line = "I told you a hundred times not to touch my car, you stupid fucking idiot.";
+        List<HeardWord> heard = Arrays.asList(w("i",1.0,1.1), w("told",1.1,1.4), w("you",1.4,1.5), w("a",1.5,1.6), w("hundred",1.6,2.0),
+            w("times",2.0,2.4), w("not",3.5,3.7), w("to",3.7,3.8), w("touch",3.8,4.1), w("my",4.1,4.3), w("car",4.3,4.8),
+            w("you",6.3,6.5), w("stupid",6.5,7.0), w("ducking",7.05,7.45), w("idiot",7.5,8.0));
+        List<long[]> got = WordLocator.locate(line, ms(1.0), ms(8.2), heard, m);
+        check("misheard swear placed in its own slot (7.05-7.45)", covers(got, 7.05, 7.45) && got.get(0)[0] >= ms(7.0), r(got));
+        List<HeardWord> heard2 = new ArrayList<>(heard); heard2.set(13, w("fucking",7.05,7.45));
+        check("heard swear placed exactly", covers(WordLocator.locate(line, ms(1.0), ms(8.2), heard2, m), 7.05, 7.45), r(WordLocator.locate(line, ms(1.0), ms(8.2), heard2, m)));
+        List<HeardWord> heard3 = new ArrayList<>(heard); heard3.remove(13);
+        List<long[]> got3 = WordLocator.locate(line, ms(1.0), ms(8.2), heard3, m);
+        check("skipped swear placed between neighbours (7.0-7.5)", got3 != null && got3.get(0)[0] >= ms(6.95) && got3.get(0)[1] <= ms(7.55), r(got3));
+        check("unrelated audio -> null (fallback)", WordLocator.locate(line, ms(1.0), ms(8.2), Arrays.asList(w("music",1,2), w("plays",2,3)), m) == null, "");
+        check("swear-only line with heard swear", covers(WordLocator.locate("Shit!", ms(10), ms(11), Arrays.asList(w("shit",10.2,10.5)), m), 10.2, 10.5), "");
+        check("swear-only line unheard -> null", WordLocator.locate("Shit!", ms(10), ms(11), Arrays.asList(w("oh",10.2,10.5)), m) == null, "");
+
+        // Engine, guided mode with known cues
+        CleanStreamEngine e = new CleanStreamEngine();
+        e.setOptions(m, true, false, 100);
+        e.setCues(Arrays.asList(new CleanCue(ms(1.0), ms(8.2), line), new CleanCue(ms(20), ms(22), "Nice weather today."), new CleanCue(ms(30), ms(32), "Holy shit.")));
+        check("guided: wants speech near swear line", e.wantsSpeech(ms(6), ms(9)), "");
+        check("guided: skips clean speech", !e.wantsSpeech(ms(19), ms(23)), "");
+        e.onHeard(heard);
+        e.onHeard(Arrays.asList(w("okay", 9.0, 9.3)));
+        check("guided: precise mute at 7.05-7.45", e.schedule.isMuted(ms(7.2)) && !e.schedule.isMuted(ms(6.6)) && !e.schedule.isMuted(ms(5.2)), e.stats());
+        e.tick(ms(29.7));
+        check("guided: unheard line falls back to whole line", e.schedule.isMuted(ms(31)), e.stats());
+
+        // Listening off: addon marker spans used
+        CleanStreamEngine off = new CleanStreamEngine();
+        off.setOptions(m, false, false, 100);
+        off.setCues(cues);
+        off.tick(ms(0.8));
+        check("listening off: marker span muted, rest of line not", off.schedule.isMuted(ms(2.0)) && !off.schedule.isMuted(ms(1.2)) && !off.schedule.isMuted(ms(3.5)), off.stats());
+
+        // Built-in subtitles (cues unknown): line shown, words already heard ahead
+        CleanStreamEngine b = new CleanStreamEngine();
+        b.setOptions(m, true, false, 100);
+        b.setCues(null);
+        check("built-in: transcribes everything", b.wantsSpeech(ms(0), ms(5)), "");
+        b.onHeard(heard);
+        check("heard swear muted directly in full listening", !b.schedule.isMuted(ms(7.2)) , "ducking not swear");
+        boolean lineMute = b.onVisibleLine(line, ms(1.0));
+        check("built-in: located ahead, no line mute", !lineMute && b.schedule.isMuted(ms(7.2)) && !b.schedule.isMuted(ms(4)), b.stats());
+        check("built-in: unplaceable line -> line mute", new CleanStreamEngine().onVisibleLine("Shit!", ms(50)), "");
+        check("built-in: clean line no mute", !b.onVisibleLine("Hello there", ms(60)), "");
+
+        // Listen-to-everything: swear not in subtitles at all
+        CleanStreamEngine all = new CleanStreamEngine();
+        all.setOptions(m, true, true, 100);
+        all.setCues(Arrays.asList(new CleanCue(ms(20), ms(22), "Nice weather today.")));
+        check("everything: transcribes clean lines too", all.wantsSpeech(ms(19), ms(23)), "");
+        all.onHeard(Arrays.asList(w("nice",20,20.3), w("fucking",20.3,20.7), w("weather",20.7,21.1)));
+        check("everything: mutes swear the subtitles left out", all.schedule.isMuted(ms(20.5)) && !all.schedule.isMuted(ms(20.9)), all.stats());
+
+        // MuteSchedule merging
+        MuteSchedule s = new MuteSchedule();
+        s.add(ms(1), ms(2)); s.add(ms(1.5), ms(3)); s.add(ms(5), ms(6));
+        check("schedule merges", s.size() == 2 && s.isMuted(ms(2.5)) && !s.isMuted(ms(4)), s.size());
+        check("schedule overlap clip", s.overlapping(ms(2.5), ms(5.5)).size() == 2, s.overlapping(ms(2.5), ms(5.5)).size());
+
+        // PCM muting: 1s of 48kHz stereo 16-bit at full scale, mute 0.25-0.5s
+        int rate = 48000, ch = 2;
+        ByteBuffer buf = ByteBuffer.allocate(rate * ch * 2).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < rate * ch; i++) buf.putShort((short) 10000);
+        buf.flip();
+        MuteSchedule ps = new MuteSchedule(); ps.add(ms(10.25), ms(10.5));
+        int changed = PcmMuter.apply(buf, false, ch, rate, ms(10.0), ps);
+        short mid = buf.getShort((int)(0.375 * rate) * ch * 2), before = buf.getShort((int)(0.1 * rate) * ch * 2), edge = buf.getShort(((int)(0.25 * rate) - 144) * ch * 2);
+        check("pcm: muted inside", mid == 0, mid);
+        check("pcm: untouched well outside", before == 10000, before);
+        check("pcm: fade at edge", edge > 0 && edge < 10000, edge);
+        check("pcm: position unchanged", buf.position() == 0, buf.position());
+        ByteBuffer fb = ByteBuffer.allocate(4800 * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < 4800; i++) fb.putFloat(0.5f); fb.flip();
+        PcmMuter.apply(fb, true, 1, 48000, ms(10.24), ps);
+        check("pcm float muted", fb.getFloat(2000 * 4) == 0f, fb.getFloat(2000*4));
+
+            }
+}

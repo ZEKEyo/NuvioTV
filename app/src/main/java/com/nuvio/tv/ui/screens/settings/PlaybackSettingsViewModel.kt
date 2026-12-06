@@ -308,6 +308,12 @@ class PlaybackSettingsViewModel @Inject constructor(
         playerSettingsDataStore.setSubtitleStripSdh(enabled)
     }
 
+    suspend fun setCleanSwears(enabled: Boolean) = playerSettingsDataStore.setCleanSwears(enabled)
+
+    suspend fun setCleanSwearsListen(enabled: Boolean) = playerSettingsDataStore.setCleanSwearsListen(enabled)
+
+    suspend fun setCleanSwearsListenAll(enabled: Boolean) = playerSettingsDataStore.setCleanSwearsListenAll(enabled)
+
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)
     }

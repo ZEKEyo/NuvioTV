@@ -322,6 +322,7 @@ class PlayerRuntimeController(
     // These are process wide, so without this the exited player stays reachable until the next one
     // replaces them; the identity checks keep a player that has already started from losing its own.
     private fun releaseProcessWideReferences() {
+        stopCleanStream()
         if (PlayerMediaSourceFactory.vodCachePlayheadBytesProvider === vodCachePlayheadBytesProvider) {
             PlayerMediaSourceFactory.vodCachePlayheadBytesProvider = null
         }
@@ -669,6 +670,20 @@ class PlayerRuntimeController(
     internal var ffmpegAudioRenderer: FfmpegAudioRenderer? = null
     internal var mpvView: NuvioMpvSurfaceView? = null
     internal val subtitleCueTracker = SubtitleCueTracker()
+    // Clean Stream profanity filter (see PlayerRuntimeControllerCleanStream.kt)
+    internal var cleanStreamJob: Job? = null
+    internal val cleanStreamEngine = com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamEngine()
+    internal var cleanStreamListener: com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamListener? = null
+    internal var cleanStreamMpvReader: com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamMpvReader? = null
+    internal var cleanStreamCueKey: String? = null
+    internal var cleanStreamCueJob: Job? = null
+    internal var cleanStreamStreamUrl: String? = null
+    internal var cleanStreamLastText: String? = null
+    internal var cleanStreamLastPosUs: Long = 0L
+    internal var cleanStreamTrackCheckAtMs: Long = 0L
+    internal var cleanStreamLineMuted: Boolean = false
+    internal var cleanStreamExoMuted: Boolean = false
+    internal var cleanStreamMpvMuted: Boolean = false
     internal val styledSubtitles = StyledSubtitlePresenter()
     internal var mpvInitializationInProgress: Boolean = false
     internal var mpvMediaLoadPrepared: Boolean = false
@@ -843,6 +858,7 @@ class PlayerRuntimeController(
         // causing the resume seek to be silently lost when ExoPlayer's STATE_READY
         // fired before the DB read completed.
         observeSubtitleSettings()
+        startCleanStream()
         if (contentType.equals("cloud", ignoreCase = true)) {
             initializeCloudPlaybackSequence()
         } else {

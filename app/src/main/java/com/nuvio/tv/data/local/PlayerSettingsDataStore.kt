@@ -152,6 +152,12 @@ data class SubtitleStyleSettings(
     val useForcedSubtitles: Boolean = true,
     val showOnlyPreferredLanguages: Boolean = false,
     val stripSdh: Boolean = true,
+    /** Clean Stream: censor swears in subtitles and mute them in the audio. */
+    val cleanSwears: Boolean = false,
+    /** Clean Stream: listen to the audio so only the swear word itself is muted (needs the speech model). */
+    val cleanSwearsListen: Boolean = true,
+    /** Clean Stream: transcribe all speech, catching swears the subtitles leave out (uses more processing). */
+    val cleanSwearsListenAll: Boolean = false,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -785,6 +791,9 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitleUseForcedSubtitlesKey = booleanPreferencesKey("subtitle_use_forced_subtitles")
     private val subtitleShowOnlyPreferredLanguagesKey = booleanPreferencesKey("subtitle_show_only_preferred_languages")
     private val subtitleStripSdhKey = booleanPreferencesKey("subtitle_strip_sdh")
+    private val cleanSwearsKey = booleanPreferencesKey("clean_stream_clean_swears")
+    private val cleanSwearsListenKey = booleanPreferencesKey("clean_stream_listen")
+    private val cleanSwearsListenAllKey = booleanPreferencesKey("clean_stream_listen_all")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1265,6 +1274,9 @@ class PlayerSettingsDataStore @Inject constructor(
                             prefs[subtitleSecondaryLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
                         showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: false,
                         stripSdh = prefs[subtitleStripSdhKey] ?: false,
+                        cleanSwears = prefs[cleanSwearsKey] ?: false,
+                        cleanSwearsListen = prefs[cleanSwearsListenKey] ?: true,
+                        cleanSwearsListenAll = prefs[cleanSwearsListenAllKey] ?: false,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2045,6 +2057,18 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { prefs ->
             prefs[subtitleStripSdhKey] = enabled
         }
+    }
+
+    suspend fun setCleanSwears(enabled: Boolean) {
+        store().edit { prefs -> prefs[cleanSwearsKey] = enabled }
+    }
+
+    suspend fun setCleanSwearsListen(enabled: Boolean) {
+        store().edit { prefs -> prefs[cleanSwearsListenKey] = enabled }
+    }
+
+    suspend fun setCleanSwearsListenAll(enabled: Boolean) {
+        store().edit { prefs -> prefs[cleanSwearsListenAllKey] = enabled }
     }
 
     // Buffer settings functions

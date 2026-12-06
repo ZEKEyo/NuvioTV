@@ -16,7 +16,9 @@ internal fun PlayerRuntimeController.refreshStyledSubtitles() {
 
 internal fun PlayerRuntimeController.syncMpvStyledSubtitles() {
     val view = mpvView ?: return
-    styledSubtitles.showMpvText(view.syncStyledSubtitles(_uiState.value.subtitleStyle.usesStyledRenderer))
+    styledSubtitles.showMpvText(
+        view.syncStyledSubtitles(_uiState.value.subtitleStyle.usesStyledRenderer || CleanStreamDisplay.censor)
+    )
 }
 
 private fun PlayerRuntimeController.canStyleExoSubtitles(): Boolean =

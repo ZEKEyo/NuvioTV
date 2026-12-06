@@ -92,6 +92,29 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setSubtitleStripSdh(!style.stripSdh) } },
         enabled = enabled
     )
+    // Clean Stream profanity filter
+    SettingsToggleRow(
+        title = "Clean swears",
+        subtitle = "Censors swear words in any subtitle, built-in or addon, and mutes them in the audio.",
+        checked = style.cleanSwears,
+        onToggle = { onUpdate { setCleanSwears(!style.cleanSwears) } },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Clean swears: listen to the audio",
+        subtitle = "Mutes only the swear word itself instead of the whole line. Needs the speech model " +
+            "(download it under Audio sync).",
+        checked = style.cleanSwearsListen,
+        onToggle = { onUpdate { setCleanSwearsListen(!style.cleanSwearsListen) } },
+        enabled = enabled && style.cleanSwears
+    )
+    SettingsToggleRow(
+        title = "Clean swears: listen to everything",
+        subtitle = "Also catches swears the subtitles leave out, and works with no subtitles. Uses more processing.",
+        checked = style.cleanSwearsListenAll,
+        onToggle = { onUpdate { setCleanSwearsListenAll(!style.cleanSwearsListenAll) } },
+        enabled = enabled && style.cleanSwears && style.cleanSwearsListen
+    )
 
     SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
     SettingsActionRow(

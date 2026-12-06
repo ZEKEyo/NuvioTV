@@ -2315,6 +2315,9 @@ fun PlayerRuntimeController.onEvent(
             val ass = _uiState.value.isAssSubtitleStyleActive
             scope.launch { playerSettingsDataStore.setSubtitleBold(event.bold, ass = ass) }
         }
+        is PlayerEvent.OnSetCleanSwears -> {
+            scope.launch { playerSettingsDataStore.setCleanSwears(event.enabled) }
+        }
         is PlayerEvent.OnSetSubtitleOutlineEnabled -> {
             val ass = _uiState.value.isAssSubtitleStyleActive
             scope.launch { playerSettingsDataStore.setSubtitleOutlineEnabled(event.enabled, ass = ass) }

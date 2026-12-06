@@ -1027,6 +1027,7 @@ internal fun PlayerRuntimeController.initializePlayer(
                         stripHdr10PlusSei = stripHdr10PlusSei,
                         zeroDoviLevel5 = zeroDoviLevel5
                     ).let { autoSyncExtractorsFactory(it, url, headers) } // AutoSync hook
+                        .let { com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamAudio.wrapExtractors(it) } // Clean Stream
             configureBdavAutoSync() // AutoSync hook for Blu-ray clips
 
             setLoadingStatus(
@@ -2374,7 +2375,9 @@ private class SubtitleOffsetRenderersFactory(
         // Audio sync hook: tap the base sink so the returned sink stays a PlaybackSpeedAwareAudioSink
         // and buildAudioRenderers keeps installing PlaybackSpeedAwareAudioRenderer.
         val playbackSpeedAwareAudioSink = PlaybackSpeedAwareAudioSink(
-            sink = AudioSyncTaps.wrapAudioSink(baseAudioSink),
+            sink = com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamAudio.wrapAudioSink(
+                AudioSyncTaps.wrapAudioSink(baseAudioSink)
+            ), // Clean Stream: mutes swears
             initialForcePcm = initialForcePcm,
             forcePcmForBluetooth = bluetoothForcePcm
         )

@@ -126,6 +126,21 @@ internal fun SubtitleStyleSidePanel(
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
+                // Clean Stream: clean swears for whatever subtitle is selected, built-in ones included
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Clean swears",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                    SubtitleStyleToggleButton(
+                        isEnabled = subtitleStyle.cleanSwears,
+                        onClick = { onEvent(PlayerEvent.OnSetCleanSwears(!subtitleStyle.cleanSwears)) }
+                    )
+                }
                 if (supportsAssStyleCustomization) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),

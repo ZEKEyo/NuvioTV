@@ -57,14 +57,15 @@ internal class CueTrackingTextOutput(
     private val onCuesShown: (List<Cue>) -> Unit
 ) : TextOutput {
     override fun onCues(cueGroup: CueGroup) {
-        delegate.onCues(cueGroup)
+        val shown = CleanStreamDisplay.censorCues(cueGroup.cues.withoutCleanStreamMarkerOnly())
+        delegate.onCues(if (shown === cueGroup.cues) cueGroup else CueGroup(shown, cueGroup.presentationTimeUs))
         onCuesShown(cueGroup.cues)
     }
 
     @Deprecated("Uses the deprecated Media3 callback for text outputs.")
     override fun onCues(cues: List<Cue>) {
         @Suppress("DEPRECATION")
-        delegate.onCues(cues)
+        delegate.onCues(CleanStreamDisplay.censorCues(cues.withoutCleanStreamMarkerOnly()))
         onCuesShown(cues)
     }
 }
