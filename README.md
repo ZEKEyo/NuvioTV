@@ -10,7 +10,7 @@
     It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family.
   </p>
 
-  [Download the latest APK](https://github.com/ZEKEyo/NuvioTV/releases/latest) · [Clean Stream subtitles addon](https://cleanstream-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
+  [Download the latest APK](https://github.com/ZEKEyo/NuvioTV-CleanStream/releases/latest) · [Clean Stream subtitles addon](https://cleanstream-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
 
 </div>
 
@@ -33,10 +33,10 @@ You need an Android TV / Google TV device and, for the first install, a PC on th
 
 **Easiest, with automatic updates (Obtainium):**
 1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases) on your TV (`app-arm64-v8a-release.apk`; use `armeabi-v7a` if that fails). See "Installing an APK with adb" below.
-2. In Obtainium, choose **Add App**, enter `https://github.com/ZEKEyo/NuvioTV`, then **Add** and **Install**.
+2. In Obtainium, choose **Add App**, enter `https://github.com/ZEKEyo/NuvioTV-CleanStream`, then **Add** and **Install**.
 3. New versions show up in Obtainium; select **Update** to install them.
 
-**Or install the APK directly:** download `nuvio-cleanstream.apk` from [the latest release](https://github.com/ZEKEyo/NuvioTV/releases/latest) and install it with adb (below).
+**Or install the APK directly:** download `nuvio-cleanstream.apk` from [the latest release](https://github.com/ZEKEyo/NuvioTV-CleanStream/releases/latest) and install it with adb (below).
 
 ### 2. Set it up
 1. Open **Nuvio Clean Stream** and sign in with the QR code (your Nuvio account), or continue without an account.
