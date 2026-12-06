@@ -28,14 +28,14 @@ jobs:
           touch local.dev.properties
 
       - name: Signing key
+        # The same key every build, so a new APK installs as an update over the previous one.
+        # It is a personal sideload key kept in this fork, not a secret release key.
         run: |
-          keytool -genkeypair -keystore "$RUNNER_TEMP/ci.jks" -storepass android -alias androiddebugkey \
-            -keypass android -dname "CN=Clean Stream,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           {
-            echo "NUVIO_RELEASE_STORE_FILE=$RUNNER_TEMP/ci.jks"
-            echo "NUVIO_RELEASE_KEY_ALIAS=androiddebugkey"
-            echo "NUVIO_RELEASE_KEY_PASSWORD=android"
-            echo "NUVIO_RELEASE_STORE_PASSWORD=android"
+            echo "NUVIO_RELEASE_STORE_FILE=$GITHUB_WORKSPACE/.github/cleanstream-signing.jks"
+            echo "NUVIO_RELEASE_KEY_ALIAS=cleanstream"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=cleanstream"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=cleanstream"
           } >> "$GITHUB_ENV"
 
       - name: Native sidecars
