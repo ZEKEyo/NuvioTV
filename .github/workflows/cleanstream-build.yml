@@ -42,7 +42,7 @@ jobs:
         run: python3 native/usenet/scripts/fetch_prebuilts.py
 
       - name: Build
-        run: ./gradlew :app:testFullDebugUnitTest --tests '*CleanStreamEngineTest' :app:assembleFullDebug --stacktrace
+        run: ./gradlew :app:testFullDebugUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*' :app:assembleFullDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:

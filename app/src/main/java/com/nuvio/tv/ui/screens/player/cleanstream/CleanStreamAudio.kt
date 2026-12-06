@@ -65,9 +65,8 @@ internal object CleanStreamAudio {
     private class MuteSink(sink: AudioSink) : ForwardingAudioSink(sink) {
         private var format: Format? = null
         private var streamOffsetUs = 0L
-        private var pendingIn: ByteBuffer? = null
-        private var pendingOut: ByteBuffer? = null
         private var scratch: ByteBuffer? = null
+        private val router = MuteBufferRouter()
 
         override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
             format = inputFormat.takeIf {
@@ -76,7 +75,7 @@ internal object CleanStreamAudio {
                     it.channelCount > 0 && it.sampleRate > 0
             }
             outputIsPcm = format != null
-            clearPending()
+            router.reset()
             super.configure(inputFormat, specifiedBufferSize, outputChannels)
         }
 
@@ -86,68 +85,56 @@ internal object CleanStreamAudio {
         }
 
         override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
-            if (buffer === pendingIn) {
-                val out = pendingOut!!
-                val consumed = super.handleBuffer(out, presentationTimeUs, encodedAccessUnitCount)
-                if (consumed) finish(buffer)
-                return consumed
-            }
             val f = format
             val plan = schedule
-            if (f != null && plan != null && plan.size() > 0) {
-                val isFloat = f.pcmEncoding == C.ENCODING_PCM_FLOAT
-                val frameBytes = (if (isFloat) 4 else 2) * f.channelCount
-                val startUs = presentationTimeUs - streamOffsetUs
-                val durationUs = buffer.remaining() / frameBytes * 1_000_000L / f.sampleRate
-                if (plan.overlapping(startUs - PcmMuter.RAMP_US, startUs + durationUs + PcmMuter.RAMP_US).isNotEmpty()) {
-                    val copy = copyOf(buffer)
-                    runCatching { PcmMuter.apply(copy, isFloat, f.channelCount, f.sampleRate, startUs, plan) }
-                        .onFailure { Log.w("CleanStream", "mute failed: ${it.message}") }
-                    val consumed = super.handleBuffer(copy, presentationTimeUs, encodedAccessUnitCount)
-                    if (consumed) finish(buffer) else { pendingIn = buffer; pendingOut = copy }
-                    return consumed
-                }
+            // The output may take a buffer over several calls and requires the same buffer object
+            // each time, so copy-or-not is decided once per buffer (MuteBufferRouter).
+            val out = router.route(buffer, f != null && plan != null && needsMute(buffer, presentationTimeUs, f, plan)) { original ->
+                mutedCopy(original, presentationTimeUs, f!!, plan!!)
             }
-            return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+            val consumed = super.handleBuffer(out, presentationTimeUs, encodedAccessUnitCount)
+            router.onResult(buffer, consumed)
+            return consumed
         }
 
-        private fun copyOf(buffer: ByteBuffer): ByteBuffer {
-            val size = buffer.remaining()
+        private fun needsMute(buffer: ByteBuffer, presentationTimeUs: Long, f: Format, plan: MuteSchedule): Boolean {
+            if (plan.size() == 0) return false
+            val frameBytes = (if (f.pcmEncoding == C.ENCODING_PCM_FLOAT) 4 else 2) * f.channelCount
+            val startUs = presentationTimeUs - streamOffsetUs
+            val durationUs = buffer.remaining() / frameBytes * 1_000_000L / f.sampleRate
+            return plan.overlapping(startUs - PcmMuter.RAMP_US, startUs + durationUs + PcmMuter.RAMP_US).isNotEmpty()
+        }
+
+        private fun mutedCopy(original: ByteBuffer, presentationTimeUs: Long, f: Format, plan: MuteSchedule): ByteBuffer {
+            val size = original.remaining()
             var out = scratch
             if (out == null || out.capacity() < size) {
                 out = ByteBuffer.allocateDirect(maxOf(size, 16_384))
                 scratch = out
             }
             out!!.clear()
-            out.order(buffer.order())
-            out.put(buffer.duplicate())
+            out.order(original.order())
+            out.put(original.duplicate())
             out.flip()
+            runCatching {
+                PcmMuter.apply(out, f.pcmEncoding == C.ENCODING_PCM_FLOAT, f.channelCount, f.sampleRate,
+                    presentationTimeUs - streamOffsetUs, plan)
+            }.onFailure { Log.w("CleanStream", "mute failed: ${it.message}") }
             return out
         }
 
-        private fun finish(original: ByteBuffer) {
-            original.position(original.limit())
-            pendingIn = null
-            pendingOut = null
-        }
-
-        private fun clearPending() {
-            pendingIn = null
-            pendingOut = null
-        }
-
         override fun flush() {
-            clearPending()
+            router.reset()
             super.flush()
         }
 
         override fun handleDiscontinuity() {
-            clearPending()
+            router.reset()
             super.handleDiscontinuity()
         }
 
         override fun reset() {
-            clearPending()
+            router.reset()
             super.reset()
         }
     }
