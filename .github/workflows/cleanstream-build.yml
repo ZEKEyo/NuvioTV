@@ -1,12 +1,18 @@
 name: Build Clean Stream APK
 
-# Run from the Actions tab of your fork: "Build Clean Stream APK" -> Run workflow.
-# The APK (Nuvio with the Clean Stream profanity mute) appears under the run's Artifacts.
+# Runs by itself on every push to dev (and from the Actions tab: Run workflow).
+# The APK is published as a GitHub release, so the TV can update itself with Obtainium.
 on:
+  push:
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: cleanstream-build
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -18,7 +24,11 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-          cache: gradle
+
+      # Keeps Gradle's dependency and build caches between runs (much faster after the first build).
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Local properties
         env:
@@ -49,14 +59,35 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=cleanstream"
           } >> "$GITHUB_ENV"
 
+      - name: Only build for TV processors (ARM)
+        run: sed -i 's/include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")/include("armeabi-v7a", "arm64-v8a")/' app/build.gradle.kts
+
       - name: Native sidecars
         run: python3 native/usenet/scripts/fetch_prebuilts.py
 
       - name: Build
-        run: ./gradlew :app:testFullDebugUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*' :app:assembleFullDebug --stacktrace
+        run: >
+          ./gradlew --build-cache --parallel
+          :app:testFullDebugUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
+          :app:assembleFullDebug --stacktrace
+
+      - name: Publish release for Obtainium
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=$(ls app/build/outputs/apk/full/debug/*universal*.apk | head -1)
+          cp "$apk" nuvio-cleanstream.apk
+          tag="cleanstream-${{ github.run_number }}"
+          gh release create "$tag" nuvio-cleanstream.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "Nuvio Clean Stream build ${{ github.run_number }}" \
+            --notes "$(git log -1 --pretty=%B)"
+          # keep only the 5 newest builds
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^cleanstream-' | tail -n +6 | \
+            xargs -r -I{} gh release delete {} --cleanup-tag -y
 
       - uses: actions/upload-artifact@v4
         with:
           name: nuvio-cleanstream-apk
-          path: app/build/outputs/apk/full/debug/*.apk
+          path: nuvio-cleanstream.apk
           if-no-files-found: error
