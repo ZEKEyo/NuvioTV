@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Process
 import android.util.Log
 import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import com.nuvio.tv.R
 import com.nuvio.tv.ui.screens.player.audiosync.AudioSampleSink
 import com.nuvio.tv.ui.screens.player.audiosync.AudioSyncDecoder
@@ -144,7 +145,26 @@ internal class CleanStreamListener(
             skipping = false
             decoder?.discontinuity()
         }
+        if (format.sampleMimeType == MimeTypes.AUDIO_DTS_HD) {
+            // Decode only the lossy DTS core inside each DTS-HD frame (much lighter).
+            val core = DtsCore.coreLength(data, offset, size)
+            if (core > 0) {
+                decoder?.offer(dtsCoreFormat(format), timeUs, data, offset, core)
+                return
+            }
+        }
         decoder?.offer(format, timeUs, data, offset, size)
+    }
+
+    private var dtsHdFormat: Format? = null
+    private var dtsCore: Format? = null
+
+    private fun dtsCoreFormat(hd: Format): Format {
+        if (hd !== dtsHdFormat) {
+            dtsHdFormat = hd
+            dtsCore = hd.buildUpon().setSampleMimeType(MimeTypes.AUDIO_DTS).setCodecs(null).build()
+        }
+        return dtsCore!!
     }
 
     override fun onDiscontinuity() {

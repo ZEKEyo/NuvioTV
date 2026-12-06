@@ -125,6 +125,14 @@ public class CleanStreamEngineTest {
         check("TrueHD most expensive", AudioTrackCost.cost("audio/true-hd", 8) > AudioTrackCost.cost("audio/vnd.dts.hd", 6), "");
         check("commentary skipped", AudioTrackCost.isCommentaryLabel("Director's Commentary") && !AudioTrackCost.isCommentaryLabel("English 5.1"), "");
 
+        // DTS-HD frame: core (2012 bytes) + extension
+        byte[] dts = new byte[3000];
+        dts[0] = 0x7F; dts[1] = (byte) 0xFE; dts[2] = (byte) 0x80; dts[3] = 0x01;
+        dts[5] = 0x00; dts[6] = 0x7D; dts[7] = (byte) 0xB0;
+        check("DTS core length read from header", DtsCore.coreLength(dts, 0, 3000) == 2012, DtsCore.coreLength(dts, 0, 3000));
+        check("non-DTS data rejected", DtsCore.coreLength(new byte[3000], 0, 3000) == -1, "");
+        check("core larger than sample rejected", DtsCore.coreLength(dts, 0, 1000) == -1, "");
+
         // MuteSchedule merging
         MuteSchedule s = new MuteSchedule();
         s.add(ms(1), ms(2)); s.add(ms(1.5), ms(3)); s.add(ms(5), ms(6));
