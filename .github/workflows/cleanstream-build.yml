@@ -59,8 +59,16 @@ jobs:
             echo "NUVIO_RELEASE_STORE_PASSWORD=cleanstream"
           } >> "$GITHUB_ENV"
 
-      - name: Only build for TV processors (ARM)
-        run: sed -i 's/include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")/include("armeabi-v7a", "arm64-v8a")/' app/build.gradle.kts
+      - name: Clean Stream app identity (optimized release build next to official Nuvio)
+        run: |
+          # ARM only (TV processors)
+          sed -i 's/include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")/include("armeabi-v7a", "arm64-v8a")/' app/build.gradle.kts
+          # own package and name, so it installs next to the official app
+          sed -i '/^        release {/a\            applicationIdSuffix = ".cleanstream"' app/build.gradle.kts
+          grep -rl '<string name="app_name">' app/src/main/res | xargs sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">Nuvio Clean Stream</string>#'
+          # in-app updater looks at this fork (updates come through Obtainium)
+          sed -i 's/"GITHUB_OWNER", "\\"NuvioMedia\\""/"GITHUB_OWNER", "\\"ZEKEyo\\""/' app/build.gradle.kts
+          grep -n 'applicationIdSuffix = ".cleanstream"\|GITHUB_OWNER' app/build.gradle.kts
 
       - name: Native sidecars
         run: python3 native/usenet/scripts/fetch_prebuilts.py
@@ -68,14 +76,14 @@ jobs:
       - name: Build
         run: >
           ./gradlew --build-cache --parallel
-          :app:testFullDebugUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
-          :app:assembleFullDebug --stacktrace
+          :app:testFullReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
+          :app:assembleFullRelease --stacktrace
 
       - name: Publish release for Obtainium
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=$(ls app/build/outputs/apk/full/debug/*universal*.apk | head -1)
+          apk=$(ls app/build/outputs/apk/full/release/*universal*.apk | head -1)
           cp "$apk" nuvio-cleanstream.apk
           tag="cleanstream-${{ github.run_number }}"
           gh release create "$tag" nuvio-cleanstream.apk \
