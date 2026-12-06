@@ -94,6 +94,23 @@ public class CleanStreamEngineTest {
         all.onHeard(Arrays.asList(w("nice",20,20.3), w("fucking",20.3,20.7), w("weather",20.7,21.1)));
         check("everything: mutes swear the subtitles left out", all.schedule.isMuted(ms(20.5)) && !all.schedule.isMuted(ms(20.9)), all.stats());
 
+        // Long line, nothing heard in time: estimate around the swear instead of muting all 6 seconds
+        CleanStreamEngine est = new CleanStreamEngine();
+        est.setOptions(m, true, false, 100);
+        List<String> logs = new ArrayList<>();
+        est.setLogger(logs::add);
+        est.setCues(Arrays.asList(new CleanCue(ms(40), ms(46), "Listen to me, I am telling you this is the best fucking deal on the street.")));
+        check("priority speech near undecided swear line", est.isPriority(ms(44), ms(45)) && !est.isPriority(ms(60), ms(61)), "");
+        est.tick(ms(39.7));
+        check("long-line fallback is an estimate, not the whole line", est.schedule.isMuted(ms(44.6)) && !est.schedule.isMuted(ms(41.0)), est.stats());
+        check("decision logged with reason", logs.size() == 1 && logs.get(0).contains("fallback") && logs.get(0).contains("nothing transcribed yet") && !logs.get(0).contains("fucking"), logs);
+        // Built-in long line that can't be placed: estimate instead of muting until it disappears
+        CleanStreamEngine bl = new CleanStreamEngine();
+        bl.setOptions(m, true, false, 100);
+        bl.setCues(null);
+        boolean lm = bl.onVisibleLine("Listen to me, I am telling you this is the best fucking deal on the street.", ms(70));
+        check("built-in long line: estimated window, no open-ended mute", !lm && bl.schedule.size() == 1 && !bl.schedule.isMuted(ms(70.5)), bl.stats());
+
         // MuteSchedule merging
         MuteSchedule s = new MuteSchedule();
         s.add(ms(1), ms(2)); s.add(ms(1.5), ms(3)); s.add(ms(5), ms(6));

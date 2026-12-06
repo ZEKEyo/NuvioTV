@@ -36,10 +36,35 @@ public final class CleanStreamEngine {
     private final TreeMap<Long, HeardWord> heard = new TreeMap<>();
 
     private int located, fallbacks, heardSwears;
+    private volatile long lastHeardEndUs = Long.MIN_VALUE;
+
+    /** Receives one line per decision, for diagnostics (adb logcat -s CleanStream). */
+    public interface Logger {
+        void log(String line);
+    }
+
+    private volatile Logger logger;
+
+    public void setLogger(Logger logger) {
+        this.logger = logger;
+    }
+
+    private void log(String line) {
+        Logger l = logger;
+        if (l != null) l.log(line);
+    }
+
+    static String clock(long us) {
+        long s = Math.max(0, us / 1_000_000L);
+        return String.format(java.util.Locale.ROOT, "%d:%02d:%02d.%d", s / 3600, (s / 60) % 60, s % 60, Math.max(0, us / 100_000L) % 10);
+    }
 
     /** Decide this long before a line starts, at the latest. */
     static final long DECISION_LEAD_US = 450_000L;
     static final long LINE_PAD_US = 100_000L;
+    /** Lines up to this long are muted whole when a swear can't be placed; longer ones get an estimate. */
+    static final long SHORT_LINE_US = 2_200_000L;
+    static final long MIN_GUESS_HALF_US = 550_000L;
     static final long KEEP_HEARD_US = 60_000_000L;
 
     public void setOptions(ProfanityMatcher matcher, boolean listening, boolean listenAll, long padMs) {
@@ -89,6 +114,23 @@ public final class CleanStreamEngine {
         }
     }
 
+    /** Speech overlapping a line with an undecided swear: transcribe it before anything else. */
+    public boolean isPriority(long startUs, long endUs) {
+        synchronized (lock) {
+            for (int i = 0; i < flagged.size(); i++) {
+                CleanCue c = flagged.get(i);
+                if (!resolved[i] && c.startUs - 1_000_000L < endUs && c.endUs + 1_000_000L > startUs) return true;
+            }
+            return false;
+        }
+    }
+
+    /** How far past the playhead speech has been transcribed (negative: behind). */
+    public long transcribedAheadUs(long playheadUs) {
+        long last = lastHeardEndUs;
+        return last == Long.MIN_VALUE ? Long.MIN_VALUE : last - playheadUs;
+    }
+
     /** Words heard in one speech segment. Heard swears are muted directly; lines nearby are retried. */
     public void onHeard(List<HeardWord> words) {
         if (words.isEmpty()) return;
@@ -97,9 +139,11 @@ public final class CleanStreamEngine {
             for (HeardWord w : words) {
                 heard.put(w.startUs, w);
                 last = Math.max(last, w.endUs);
+                lastHeardEndUs = Math.max(lastHeardEndUs, w.endUs);
                 if (matcher.isSwearWord(w.text)) {
                     schedule.add(w.startUs - padUs, w.endUs + padUs);
                     heardSwears++;
+                    log("heard swear " + clock(w.startUs) + "-" + clock(w.endUs) + " \"" + matcher.censor(w.text) + "\"");
                 }
             }
             // A flagged line is ready once speech after it has been heard.
@@ -127,6 +171,7 @@ public final class CleanStreamEngine {
     /** After a seek, lines ahead are decided again from fresh audio. */
     public void onSeek(long playheadUs) {
         synchronized (lock) {
+            lastHeardEndUs = Long.MIN_VALUE;
             for (int i = 0; i < flagged.size(); i++) {
                 if (flagged.get(i).endUs >= playheadUs) resolved[i] = false;
             }
@@ -141,17 +186,51 @@ public final class CleanStreamEngine {
                 for (long[] s : spans) schedule.add(s[0] - padUs, s[1] + padUs);
                 resolved[i] = true;
                 located++;
+                log("placed " + describe(spans) + " in line " + clock(c.startUs) + " \"" + matcher.censor(c.text) + "\"");
                 return;
             }
         }
         if (!force) return;
-        if (!c.markerSpans.isEmpty()) {
-            for (long[] s : c.markerSpans) schedule.add(s[0], s[1]);
-        } else {
-            schedule.add(c.startUs - LINE_PAD_US, c.endUs + LINE_PAD_US);
-        }
+        String reason = !listening ? "listening off"
+            : lastHeardEndUs == Long.MIN_VALUE ? "nothing transcribed yet"
+            : lastHeardEndUs < c.endUs ? "speech not transcribed yet (behind by " + (c.endUs - lastHeardEndUs) / 1000 + " ms)"
+            : "could not align line with heard words";
+        List<long[]> spans = !c.markerSpans.isEmpty() ? c.markerSpans : estimateSpans(c.text, c.startUs, c.endUs, matcher);
+        for (long[] s : spans) schedule.add(s[0], s[1]);
         resolved[i] = true;
         fallbacks++;
+        log("fallback " + describe(spans) + " for line " + clock(c.startUs) + "-" + clock(c.endUs) + " (" + reason + ") \""
+            + matcher.censor(c.text) + "\"");
+    }
+
+    /**
+     * Where the swears probably are when they couldn't be placed from the audio: short lines are
+     * muted whole; in longer lines each swear gets a window around its position in the text.
+     */
+    static List<long[]> estimateSpans(String text, long startUs, long endUs, ProfanityMatcher matcher) {
+        List<long[]> out = new ArrayList<>();
+        String plain = CleanCue.stripTags(text).replace(String.valueOf(ProfanityMatcher.MUTE_MARK), "");
+        List<int[]> hits = matcher.find(plain);
+        long dur = endUs - startUs;
+        if (hits.isEmpty() || dur <= SHORT_LINE_US || plain.length() == 0) {
+            out.add(new long[]{startUs - LINE_PAD_US, endUs + LINE_PAD_US});
+            return out;
+        }
+        long half = Math.max(MIN_GUESS_HALF_US, dur * 12 / 100);
+        for (int[] h : hits) {
+            long center = startUs + dur * (h[0] + h[1]) / 2 / plain.length();
+            out.add(new long[]{Math.max(startUs - LINE_PAD_US, center - half), Math.min(endUs + LINE_PAD_US, center + half)});
+        }
+        return out;
+    }
+
+    private static String describe(List<long[]> spans) {
+        StringBuilder sb = new StringBuilder();
+        for (long[] s : spans) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(clock(s[0])).append('-').append(clock(s[1]));
+        }
+        return sb.toString();
     }
 
     private List<HeardWord> heardList() {
@@ -178,10 +257,20 @@ public final class CleanStreamEngine {
                         anyAhead |= s[1] + padUs > playheadUs;
                     }
                     located++;
+                    log("placed " + describe(spans) + " in shown line \"" + matcher.censor(plain) + "\"");
                     if (anyAhead) return false;
                 }
             }
             fallbacks++;
+            // Line end unknown: estimate it from the text (about 14 characters a second).
+            long estEnd = playheadUs + Math.max(1_500_000L, CleanCue.stripTags(plain).length() * 1_000_000L / 14);
+            if (estEnd - playheadUs > SHORT_LINE_US) {
+                List<long[]> guess = estimateSpans(plain, playheadUs, estEnd, matcher);
+                for (long[] g : guess) schedule.add(g[0], g[1]);
+                log("fallback " + describe(guess) + " for shown line (could not place) \"" + matcher.censor(plain) + "\"");
+                return false;
+            }
+            log("fallback whole shown line at " + clock(playheadUs) + " (could not place) \"" + matcher.censor(plain) + "\"");
             return true;
         }
     }
@@ -189,7 +278,8 @@ public final class CleanStreamEngine {
     /** Short status for the player's diagnostics. */
     public String stats() {
         synchronized (lock) {
-            return "located=" + located + " fallback=" + fallbacks + " heardSwears=" + heardSwears
+            return "located=" + located + " fallback=" + fallbacks
+                + " heardUntil=" + (lastHeardEndUs == Long.MIN_VALUE ? "-" : clock(lastHeardEndUs)) + " heardSwears=" + heardSwears
                 + " flagged=" + flagged.size() + " heard=" + heard.size() + " mutes=" + schedule.size();
         }
     }
@@ -202,6 +292,7 @@ public final class CleanStreamEngine {
             resolved = new boolean[0];
             cuesKnown = false;
             located = fallbacks = heardSwears = 0;
+            lastHeardEndUs = Long.MIN_VALUE;
         }
     }
 

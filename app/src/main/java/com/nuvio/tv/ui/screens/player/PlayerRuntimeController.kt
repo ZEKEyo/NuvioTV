@@ -681,6 +681,7 @@ class PlayerRuntimeController(
     internal var cleanStreamLastText: String? = null
     internal var cleanStreamLastPosUs: Long = 0L
     internal var cleanStreamTrackCheckAtMs: Long = 0L
+    internal var cleanStreamSummaryAtMs: Long = 0L
     internal var cleanStreamLineMuted: Boolean = false
     internal var cleanStreamExoMuted: Boolean = false
     internal var cleanStreamMpvMuted: Boolean = false

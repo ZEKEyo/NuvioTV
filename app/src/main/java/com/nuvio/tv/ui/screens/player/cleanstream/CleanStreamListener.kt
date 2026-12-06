@@ -39,7 +39,8 @@ internal class CleanStreamListener(
 ) : AudioSampleSink, PlaybackPcmListener {
     private val appContext = context.applicationContext
     private val lock = Object()
-    private val pending = PriorityQueue<Segment>(compareBy { it.startUs })
+    // Lines with an undecided swear first, then nearest first.
+    private val pending = PriorityQueue<Segment>(compareBy<Segment>({ !it.priority }, { it.startUs }))
     private val draining = AtomicBoolean(false)
     private val worker = Executors.newSingleThreadExecutor { runnable ->
         Thread({
@@ -48,7 +49,7 @@ internal class CleanStreamListener(
         }, "CleanStreamAsr").apply { isDaemon = true }
     }
 
-    private class Segment(val startUs: Long, val samples: FloatArray)
+    private class Segment(val startUs: Long, val samples: FloatArray, val priority: Boolean)
 
     @Volatile private var decoder: AudioSyncDecoder? = null
     @Volatile private var decoderFailed = false
@@ -70,6 +71,8 @@ internal class CleanStreamListener(
 
     @Volatile var segmentsHeard = 0
         private set
+
+    val pendingSegments: Int get() = synchronized(pending) { pending.size }
 
     private fun ensureDecoder(): AudioSyncDecoder? {
         decoder?.let { return it }
@@ -146,8 +149,15 @@ internal class CleanStreamListener(
         if (endUs < playheadUs) return
         if (!engine.wantsSpeech(startUs, endUs)) return
         synchronized(pending) {
-            pending.add(Segment(startUs, samples.copyOf()))
-            while (pending.size > MAX_PENDING) pending.maxByOrNull { it.startUs }?.let { pending.remove(it) }
+            pending.add(Segment(startUs, samples.copyOf(), engine.isPriority(startUs, endUs)))
+            if (pending.size > MAX_PENDING) {
+                // Drop what playback already passed, then the furthest-ahead ordinary speech.
+                pending.removeAll { it.startUs + it.samples.size * 1_000_000L / SileroVad.SAMPLE_RATE < playheadUs }
+                while (pending.size > MAX_PENDING) {
+                    val victim = pending.filter { !it.priority }.maxByOrNull { it.startUs } ?: pending.maxByOrNull { it.startUs }
+                    victim?.let { pending.remove(it) } ?: break
+                }
+            }
         }
         if (draining.compareAndSet(false, true)) {
             try {

@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 internal const val CLEAN_STREAM_MUTE_MARK = '⁠'
 
 private const val CLEAN_STREAM_TICK_MS = 30L
+private const val CLEAN_STREAM_LOG_TAG = "CleanStream"
 private const val CLEAN_STREAM_PAD_MS = 120L
 private const val CLEAN_STREAM_SEEK_US = 2_500_000L
 private val cleanStreamMatcher: ProfanityMatcher = ProfanityMatcher.standard()
@@ -85,6 +86,7 @@ private fun PlayerRuntimeController.cleanStreamTick() {
         return
     }
     CleanStreamDisplay.censor = true
+    cleanStreamEngine.setLogger { Log.i(CLEAN_STREAM_LOG_TAG, it) }
     cleanStreamEngine.setOptions(cleanStreamMatcher, style.cleanSwearsListen, style.cleanSwearsListenAll, CLEAN_STREAM_PAD_MS)
     CleanStreamAudio.schedule = cleanStreamEngine.schedule
 
@@ -106,6 +108,23 @@ private fun PlayerRuntimeController.cleanStreamTick() {
     refreshCleanStreamCues()
     cleanStreamEngine.tick(posUs)
     applyCleanStreamMute(posUs)
+    logCleanStreamSummary(posUs)
+}
+
+/** Every 10 s: how far ahead speech is transcribed and what was decided (adb logcat -s CleanStream). */
+private fun PlayerRuntimeController.logCleanStreamSummary(posUs: Long) {
+    val now = SystemClock.elapsedRealtime()
+    if (now - cleanStreamSummaryAtMs < 10_000L) return
+    cleanStreamSummaryAtMs = now
+    val ahead = cleanStreamEngine.transcribedAheadUs(posUs)
+    val aheadText = if (ahead == Long.MIN_VALUE) "-" else "${ahead / 100_000L / 10.0}s"
+    val listener = cleanStreamListener
+    Log.i(
+        CLEAN_STREAM_LOG_TAG,
+        "summary at ${posUs / 1_000_000L}s: ${listener?.status ?: "not listening"}, transcribed ahead=$aheadText, " +
+            "queued=${listener?.pendingSegments ?: 0}, segments=${listener?.segmentsHeard ?: 0}, " +
+            "cues=${if (cleanStreamEngine.cuesKnown()) "known ahead" else "built-in/unknown"}, ${cleanStreamEngine.stats()}"
+    )
 }
 
 private fun PlayerRuntimeController.ensureCleanStreamListening() {
