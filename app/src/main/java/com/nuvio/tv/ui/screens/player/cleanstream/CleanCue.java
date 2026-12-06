@@ -104,7 +104,7 @@ public final class CleanCue {
     }
 
     /** The addon splits a line around each swear; put the pieces back together into one cue. */
-    static List<CleanCue> joinMarkerSplits(List<CleanCue> cues) {
+    public static List<CleanCue> joinMarkerSplits(List<CleanCue> cues) {
         List<CleanCue> out = new ArrayList<>();
         for (CleanCue c : cues) {
             boolean marked = c.text.indexOf(ProfanityMatcher.MUTE_MARK) >= 0;

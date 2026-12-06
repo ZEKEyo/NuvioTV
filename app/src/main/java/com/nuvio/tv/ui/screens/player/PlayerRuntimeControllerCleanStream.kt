@@ -205,12 +205,16 @@ private fun PlayerRuntimeController.refreshCleanStreamCues() {
     }
 }
 
+// The addon splits each swear line into pieces (before / the swear / after). Join them back into
+// one line, as when the file is parsed directly, so one line isn't treated as three lines.
 private fun List<CuesWithTiming>.toCleanCues(): List<CleanCue> =
-    mapNotNull { timed ->
-        val text = timed.cues.mapNotNull { it.text?.toString() }.joinToString("\n")
-        if (text.isBlank() || timed.startTimeUs == androidx.media3.common.C.TIME_UNSET) null
-        else CleanCue(timed.startTimeUs, timed.endTimeUs, text)
-    }
+    CleanCue.joinMarkerSplits(
+        mapNotNull { timed ->
+            val text = timed.cues.mapNotNull { it.text?.toString() }.joinToString("\n")
+            if (text.isBlank() || timed.startTimeUs == androidx.media3.common.C.TIME_UNSET) null
+            else CleanCue(timed.startTimeUs, timed.endTimeUs, text)
+        }.sortedBy { it.startUs }
+    )
 
 private fun CleanCue.shifted(offsetUs: Long): CleanCue =
     if (offsetUs == 0L) this
