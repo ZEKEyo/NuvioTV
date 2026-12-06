@@ -6,7 +6,7 @@ import android.text.SpannableStringBuilder
 import android.util.Log
 import androidx.media3.common.text.Cue
 import androidx.media3.extractor.text.CuesWithTiming
-import com.nuvio.tv.ui.screens.player.audiosync.selectedAudioFormat
+import com.nuvio.tv.ui.screens.player.cleanstream.cleanStreamAnalysisFormat
 import com.nuvio.tv.ui.screens.player.cleanstream.CleanCue
 import com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamAudio
 import com.nuvio.tv.ui.screens.player.cleanstream.CleanStreamListener
@@ -142,7 +142,14 @@ private fun PlayerRuntimeController.ensureCleanStreamListening() {
     val now = SystemClock.elapsedRealtime()
     if (now - cleanStreamTrackCheckAtMs > 1_000L) {
         cleanStreamTrackCheckAtMs = now
-        _exoPlayer?.let { listener.selectedAudioFormat = it.currentTracks.selectedAudioFormat() }
+        _exoPlayer?.let {
+            val analysis = it.currentTracks.cleanStreamAnalysisFormat()
+            if (analysis?.id != listener.selectedAudioFormat?.id) {
+                Log.i(CLEAN_STREAM_LOG_TAG, "listening to audio track ${analysis?.id} ${analysis?.sampleMimeType} " +
+                    "${analysis?.channelCount}ch ${analysis?.language ?: ""} ${analysis?.label ?: ""}")
+            }
+            listener.selectedAudioFormat = analysis
+        }
     }
     val mpv = isUsingMpvEngine()
     if (mpv && cleanStreamMpvReader == null && currentStreamUrl.isNotBlank()) {

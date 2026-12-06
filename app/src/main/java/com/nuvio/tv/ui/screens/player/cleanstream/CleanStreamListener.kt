@@ -61,7 +61,10 @@ internal class CleanStreamListener(
     /** Look-ahead copy can't be decoded (e.g. a vendor-only codec): listen to playback output instead. */
     @Volatile private var useLiveAudio = false
 
-    /** The audio track the player plays; samples of other tracks are ignored. */
+    /**
+     * The audio track to listen to (a lighter track of the same language when the film has one,
+     * see cleanStreamAnalysisFormat); samples of other tracks are ignored.
+     */
     @Volatile var selectedAudioFormat: Format? = null
 
     @Volatile var playheadUs: Long = 0L
@@ -129,7 +132,18 @@ internal class CleanStreamListener(
         return true
     }
 
+    /** True while samples are being skipped (audio far from any line with a swear). */
+    @Volatile private var skipping = false
+
     override fun onSample(format: Format, timeUs: Long, data: ByteArray, offset: Int, size: Int) {
+        if (!engine.wantsAudioAt(timeUs)) {
+            skipping = true
+            return
+        }
+        if (skipping) {
+            skipping = false
+            decoder?.discontinuity()
+        }
         decoder?.offer(format, timeUs, data, offset, size)
     }
 

@@ -114,6 +114,22 @@ public final class CleanStreamEngine {
         }
     }
 
+    /**
+     * Whether audio at [timeUs] needs decoding at all. With lines known ahead and "listen to
+     * everything" off, only the audio around lines with an undecided swear is decoded.
+     */
+    public boolean wantsAudioAt(long timeUs) {
+        if (!listening) return false;
+        synchronized (lock) {
+            if (listenAll || !cuesKnown) return true;
+            for (int i = 0; i < flagged.size(); i++) {
+                CleanCue c = flagged.get(i);
+                if (!resolved[i] && c.startUs - 3_000_000L < timeUs && c.endUs + 2_000_000L > timeUs) return true;
+            }
+            return false;
+        }
+    }
+
     /** Speech overlapping a line with an undecided swear: transcribe it before anything else. */
     public boolean isPriority(long startUs, long endUs) {
         synchronized (lock) {

@@ -111,6 +111,20 @@ public class CleanStreamEngineTest {
         boolean lm = bl.onVisibleLine("Listen to me, I am telling you this is the best fucking deal on the street.", ms(70));
         check("built-in long line: estimated window, no open-ended mute", !lm && bl.schedule.size() == 1 && !bl.schedule.isMuted(ms(70.5)), bl.stats());
 
+        // Guided decoding: only audio near undecided swear lines
+        CleanStreamEngine g = new CleanStreamEngine();
+        g.setOptions(m, true, false, 100);
+        g.setCues(Arrays.asList(new CleanCue(ms(100), ms(103), "What the fuck?"), new CleanCue(ms(200), ms(202), "Hello.")));
+        check("decode near swear line", g.wantsAudioAt(ms(98)) && g.wantsAudioAt(ms(104)), "");
+        check("skip decode far from swears", !g.wantsAudioAt(ms(150)) && !g.wantsAudioAt(ms(201)), "");
+        g.setOptions(m, true, true, 100);
+        check("listen to everything decodes all", g.wantsAudioAt(ms(150)), "");
+        // Lighter track preferred
+        check("AC3 cheaper than DTS-HD MA", AudioTrackCost.cost("audio/ac3", 6) < AudioTrackCost.cost("audio/vnd.dts.hd", 6), "");
+        check("stereo AAC cheapest", AudioTrackCost.cost("audio/mp4a-latm", 2) < AudioTrackCost.cost("audio/ac3", 6), "");
+        check("TrueHD most expensive", AudioTrackCost.cost("audio/true-hd", 8) > AudioTrackCost.cost("audio/vnd.dts.hd", 6), "");
+        check("commentary skipped", AudioTrackCost.isCommentaryLabel("Director's Commentary") && !AudioTrackCost.isCommentaryLabel("English 5.1"), "");
+
         // MuteSchedule merging
         MuteSchedule s = new MuteSchedule();
         s.add(ms(1), ms(2)); s.add(ms(1.5), ms(3)); s.add(ms(5), ms(6));
