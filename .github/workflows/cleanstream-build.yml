@@ -20,11 +20,22 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Local properties (optional secrets)
+      - name: Local properties
         env:
           LOCAL_PROPERTIES_BASE64: ${{ secrets.LOCAL_PROPERTIES_BASE64 }}
+        # Sign-in uses Nuvio's official server (api.nuvio.tv) with its publishable client key, the
+        # public key meant to ship inside apps (the same values the Nuvio Enhanced fork builds with).
         run: |
-          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties; else cp local.example.properties local.properties; fi
+          if [ -n "$LOCAL_PROPERTIES_BASE64" ]; then
+            printf '%s' "$LOCAL_PROPERTIES_BASE64" | base64 --decode > local.properties
+          else
+            cp local.example.properties local.properties
+            {
+              echo ""
+              echo "NUVIO_SUPABASE_URL=https://api.nuvio.tv"
+              echo "NUVIO_SUPABASE_ANON_KEY=sb_publishable_1Clq8rlTVACkdcZuqr6_AD__xUUC_EN"
+            } >> local.properties
+          fi
           touch local.dev.properties
 
       - name: Signing key
