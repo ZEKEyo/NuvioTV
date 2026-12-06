@@ -5,6 +5,10 @@ name: Build Clean Stream APK
 on:
   push:
     branches: [dev]
+    # Docs and the addon don't change the app: no build for them.
+    paths-ignore:
+      - "README.md"
+      - "cleanstream-addon/**"
   workflow_dispatch:
 
 permissions:

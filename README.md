@@ -2,31 +2,101 @@
 
   <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
 
+  <h2>Nuvio Clean Stream</h2>
+
   <p>
-    A free, open-source media app for your phone, your desktop, and the TV you already own.
+    <a href="https://github.com/NuvioMedia/NuvioTV">Nuvio TV</a> for Android TV / Google TV, with a built-in profanity filter.
     <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
+    It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family.
   </p>
 
-  [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioTV/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
+  [Download the latest APK](https://github.com/ZEKEyo/NuvioTV/releases/latest) · [Clean Stream subtitles addon](https://cleanstream-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
 
 </div>
 
-## Get Nuvio TV
+> This is an unofficial community fork. It is not made or supported by the Nuvio team. Please report problems with Clean Stream here, not to Nuvio.
 
-- [Android TV on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android TV APK](https://github.com/NuvioMedia/NuvioTV/releases/latest)
+## What it does
 
-## Build from source
+- **Censors subtitles:** swear words in any subtitle (built-in tracks, addon subtitles, or the Clean Stream addon) show as `****`.
+- **Mutes only the swear word:** the app listens to the audio a few seconds ahead of playback, recognizes the speech on the TV itself, and silences just the word, with a short fade so there's no click.
+- **Never lets a swear slip through:** if a swear can't be placed exactly, the line around it is muted instead.
+- **Catches swears the subtitles leave out** (optional "listen to everything" mode), and works with subtitles turned off.
+- **Private:** speech recognition runs on your TV. No audio leaves your device.
+- **Your account works:** sign in with your normal Nuvio account; your addons, history and sync come with you. It installs as a separate app, **Nuvio Clean Stream**, next to official Nuvio.
 
-```bash
-git clone https://github.com/NuvioMedia/NuvioTV.git
-cd NuvioTV
-./gradlew :app:assembleFullDebug
-```
+## Install
 
-Nuvio TV is built with Kotlin, Jetpack Compose, TV Material 3, and Media3. Development requires Android Studio, a JDK, and the Android SDK.
+You need an Android TV / Google TV device and, for the first install, a PC on the same Wi-Fi.
 
-## License
+### 1. Install the app
 
-[GNU General Public License v3.0](./LICENSE)
+**Easiest, with automatic updates (Obtainium):**
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases) on your TV (`app-arm64-v8a-release.apk`; use `armeabi-v7a` if that fails). See "Installing an APK with adb" below.
+2. In Obtainium, choose **Add App**, enter `https://github.com/ZEKEyo/NuvioTV`, then **Add** and **Install**.
+3. New versions show up in Obtainium; select **Update** to install them.
+
+**Or install the APK directly:** download `nuvio-cleanstream.apk` from [the latest release](https://github.com/ZEKEyo/NuvioTV/releases/latest) and install it with adb (below).
+
+### 2. Set it up
+1. Open **Nuvio Clean Stream** and sign in with the QR code (your Nuvio account), or continue without an account.
+2. Go to **Settings → Playback → Subtitles**:
+   - Turn on **Auto Sync Subtitles** and **Sync subtitles to audio**, then select **English speech model → Download** (about 74 MB, one time). This is the model Clean Stream listens with.
+   - Turn on **Clean swears**. **Listen to the audio** is on by default; **listen to everything** is optional (catches more, uses more processing).
+3. Play something and pick a subtitle. The **Clean swears** switch is also in the player's subtitle style panel.
+
+### Installing an APK with adb
+1. On the TV: **Settings → System → About**, select **Android TV OS build** 7 times. Then **Settings → System → Developer options**: turn on **USB debugging** (and **Wireless debugging** if it's there).
+2. On your PC, download [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), unzip it, and open a terminal in that folder.
+3. Connect:
+   - Newer Google TVs: **Developer options → Wireless debugging → Pair device with pairing code**, then run `adb pair IP:PORT` (enter the code), then `adb connect IP:PORT` using the port on the main Wireless debugging screen.
+   - Older TVs: `adb connect TV-IP` and approve the prompt on the TV.
+4. `adb install path/to/the-app.apk`
+
+## Optional: the Clean Stream subtitles addon
+
+Works in **any** Nuvio app (including the official one, iPhone and desktop) and in Stremio. It gives you OpenSubtitles subtitles with the swears censored, and marks each swear so this app can mute it even without listening.
+
+Open **https://cleanstream-nuvio.vercel.app/configure**, choose your options, copy the URL, and add it in Nuvio under **Settings → Addons**. The addon's code is in [`cleanstream-addon/`](./cleanstream-addon).
+
+## Make your own copy
+
+Everything builds on GitHub; you don't need Android Studio.
+1. **Fork** this repository.
+2. In your fork, open **Actions** and enable workflows.
+3. Push any change to `dev` (or open **Actions → Build Clean Stream APK → Run workflow**). In about 20 minutes, the APK appears under **Releases**.
+4. Point Obtainium at your fork's URL instead.
+
+Notes:
+- Builds are signed with the key in `.github/cleanstream-signing.jks` so updates install over each other. It's public, which is fine for personal use. For your own fork, you can replace it with your own key (`keytool -genkeypair ...`) and update the passwords in `.github/workflows/cleanstream-build.yml`.
+- Sign-in uses Nuvio's official server with its public ("publishable") app key, like other Nuvio forks.
+
+## Known issues
+
+- **Some heavy streams can buffer** in this build where official Nuvio 1.1.1 doesn't. Being investigated: this fork is based on Nuvio's newer 1.2.0 code.
+- **Lossless audio** (DTS-HD MA, TrueHD) takes more processing to listen to. Clean Stream uses a lighter track or the DTS core where it can.
+- **Picture-based subtitles** (PGS/VobSub) can't be censored on screen; use **listen to everything** to still mute swears.
+- The speech model is **English only**.
+- Passthrough audio to a soundbar/receiver can't be edited sample-by-sample; turn passthrough off if swears get through.
+
+## Planned
+
+- [ ] **Better muting accuracy** in fast, dense dialogue (tuning with real playback logs)
+- [ ] **Dubtitle matching** for dubbed anime and shows: score every English subtitle against the dub audio, auto-sync it, and float the best match to the top of the subtitle list, highlighted, as *Dubtitle: matches 94%* (with an *auto-generated dubtitle* option when none match well). Uses stream and subtitle file names as hints.
+- [ ] **Scene filter** for nudity and sex scenes: skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary. Uses community skip files (MovieContentFilter, VideoSkip), subtitle cues, and optionally visual detection.
+- [ ] **Clean Stream server addon**, so the official Nuvio apps (including iPhone) can use the filter through an addon URL
+- [ ] **Contribute Clean Stream to official Nuvio**
+
+## How it works (for developers)
+
+The decision logic is plain Java with unit tests in `app/src/main/java/com/nuvio/tv/ui/screens/player/cleanstream/`:
+- `ProfanityMatcher`: finds swears, including already-masked ones (`f**k`, `****`).
+- `WordLocator`: aligns a subtitle line's words with the words heard, to find when each swear is actually spoken, even if the recognizer mishears it.
+- `CleanStreamEngine`: decides what to mute and when (exact word, or a fallback), and logs every decision (`adb logcat -s CleanStream`).
+- `PcmMuter` / `MuteBufferRouter`: silence the audio sample-accurately in ExoPlayer's audio output.
+
+The Android side (`CleanStreamListener.kt`, `CleanStreamAudio.kt`, `PlayerRuntimeControllerCleanStream.kt`) reuses Nuvio's audio-sync pieces: the look-ahead audio copy, the Silero voice detector, and the on-device sherpa-onnx recognizer.
+
+## Credits and license
+
+Built on [Nuvio TV](https://github.com/NuvioMedia/NuvioTV) by the Nuvio team. Licensed under the [GNU General Public License v3.0](./LICENSE), like Nuvio.
