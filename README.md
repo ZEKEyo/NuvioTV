@@ -73,7 +73,7 @@ Notes:
 
 ## Known issues
 
-- **Some heavy streams can buffer** in this build where official Nuvio 1.1.1 doesn't. Being investigated: this fork is based on Nuvio's newer 1.2.0 code.
+- **Huge 4K remuxes (60+ GB) can stall on Wi-Fi**, in this app and official Nuvio alike: they need 60–70 Mbps or more. In **Settings → Playback → Buffer & Network**, turn on **ExoPlayer Native Memory**, **Custom Playback Buffers** (Target Buffer Size about 300 MB on a 3 GB box) and **Custom Network → Parallel Connections** (4). Or pick a smaller source (under about 40 GB).
 - **Lossless audio** (DTS-HD MA, TrueHD) takes more processing to listen to. Clean Stream uses a lighter track or the DTS core where it can.
 - **Picture-based subtitles** (PGS/VobSub) can't be censored on screen; use **listen to everything** to still mute swears.
 - The speech model is **English only**.
@@ -81,7 +81,8 @@ Notes:
 
 ## Planned
 
-- [ ] **Better muting accuracy** in fast, dense dialogue (tuning with real playback logs)
+- [ ] **Better muting accuracy** in fast, dense dialogue (tuning with real playback logs; in progress)
+- [ ] **Pre-buffer to storage** for huge files, so playback can get minutes ahead without using RAM
 - [ ] **Dubtitle matching** for dubbed anime and shows: score every English subtitle against the dub audio, auto-sync it, and float the best match to the top of the subtitle list, highlighted, as *Dubtitle: matches 94%* (with an *auto-generated dubtitle* option when none match well). Uses stream and subtitle file names as hints.
 - [ ] **Scene filter** for nudity and sex scenes: skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary. Uses community skip files (MovieContentFilter, VideoSkip), subtitle cues, and optionally visual detection.
 - [ ] **Clean Stream server addon**, so the official Nuvio apps (including iPhone) can use the filter through an addon URL

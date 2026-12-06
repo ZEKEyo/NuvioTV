@@ -209,18 +209,23 @@ internal class CleanStreamListener(
         try {
             while (!released) {
                 val segment = synchronized(pending) {
-                    // Nearest upcoming first; drop what playback has already passed.
-                    while (pending.isNotEmpty()) {
-                        val head = pending.peek()!!
-                        val headEnd = head.startUs + head.samples.size * 1_000_000L / SileroVad.SAMPLE_RATE
-                        if (headEnd < playheadUs) pending.poll() else break
-                    }
-                    pending.poll()
+                    // Drop what playback has already passed, then take the most urgent segment:
+                    // speech about to play beats speech far ahead, so after a seek the new spot is
+                    // heard first instead of whatever was queued for the old spot.
+                    val now = playheadUs
+                    pending.removeAll { it.startUs + it.samples.size * 1_000_000L / SileroVad.SAMPLE_RATE < now }
+                    val next = pending.minWithOrNull(
+                        compareBy<Segment>({ it.startUs - now > URGENT_US }, { !it.priority }, { it.startUs })
+                    )
+                    next?.also { pending.remove(it) }
                 } ?: break
                 // Give the player the processor while its buffer is low (waits at most a few seconds;
-                // segments that playback passes meanwhile are dropped on the next round).
+                // segments that playback passes meanwhile are dropped on the next round). Speech that
+                // plays within seconds only waits briefly, or it would miss its line.
+                val urgent = segment.startUs - playheadUs <= URGENT_US
+                val maxWaitMs = if (urgent) URGENT_WAIT_MS else STARVED_WAIT_MS
                 var waitedMs = 0
-                while (playerStarved && !released && waitedMs < STARVED_WAIT_MS) {
+                while (playerStarved && !released && waitedMs < maxWaitMs) {
                     Thread.sleep(100)
                     waitedMs += 100
                 }
@@ -292,11 +297,23 @@ internal class CleanStreamListener(
         }
     }
 
+    init {
+        // Load the speech model straight away (it takes several seconds), so the first lines
+        // after starting or seeking are heard instead of guessed.
+        try {
+            worker.execute { if (!released) ensureRecognizer() }
+        } catch (_: Exception) {
+        }
+    }
+
     private companion object {
         const val TAG = "CleanStream"
         const val MAX_PENDING = 24
         const val MAX_WORD_US = 700_000L
         const val RECOGNIZER_THREADS = 1
         const val STARVED_WAIT_MS = 4_000
+        /** Speech starting within this much of the playhead is transcribed first. */
+        const val URGENT_US = 20_000_000L
+        const val URGENT_WAIT_MS = 800
     }
 }
