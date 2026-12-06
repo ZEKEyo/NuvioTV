@@ -66,6 +66,9 @@ internal class CleanStreamListener(
 
     @Volatile var playheadUs: Long = 0L
 
+    /** The player is buffering or low on buffer: transcription waits so playback gets the CPU. */
+    @Volatile var playerStarved: Boolean = false
+
     @Volatile var status: String = "starting"
         private set
 
@@ -180,6 +183,15 @@ internal class CleanStreamListener(
                     }
                     pending.poll()
                 } ?: break
+                // Give the player the processor while its buffer is low (waits at most a few seconds;
+                // segments that playback passes meanwhile are dropped on the next round).
+                var waitedMs = 0
+                while (playerStarved && !released && waitedMs < STARVED_WAIT_MS) {
+                    Thread.sleep(100)
+                    waitedMs += 100
+                }
+                val segmentEnd = segment.startUs + segment.samples.size * 1_000_000L / SileroVad.SAMPLE_RATE
+                if (segmentEnd < playheadUs) continue
                 val rec = ensureRecognizer()
                 if (rec == null) {
                     synchronized(pending) { pending.clear() }
@@ -250,6 +262,7 @@ internal class CleanStreamListener(
         const val TAG = "CleanStream"
         const val MAX_PENDING = 24
         const val MAX_WORD_US = 700_000L
-        const val RECOGNIZER_THREADS = 2
+        const val RECOGNIZER_THREADS = 1
+        const val STARVED_WAIT_MS = 4_000
     }
 }

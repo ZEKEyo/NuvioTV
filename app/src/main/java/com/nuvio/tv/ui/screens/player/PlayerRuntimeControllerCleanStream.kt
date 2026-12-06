@@ -104,7 +104,14 @@ private fun PlayerRuntimeController.cleanStreamTick() {
     cleanStreamLastPosUs = posUs
 
     if (style.cleanSwearsListen) ensureCleanStreamListening() else stopCleanStreamListening()
-    cleanStreamListener?.playheadUs = posUs
+    cleanStreamListener?.let { listener ->
+        listener.playheadUs = posUs
+        // Back off while the player is buffering or has less than 8 s buffered.
+        listener.playerStarved = _exoPlayer?.let { exo ->
+            exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
+                exo.bufferedPosition - exo.currentPosition < 8_000L
+        } ?: false
+    }
     refreshCleanStreamCues()
     cleanStreamEngine.tick(posUs)
     applyCleanStreamMute(posUs)
