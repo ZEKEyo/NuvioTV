@@ -252,7 +252,10 @@ internal class SiftListener(
                 engine.onBursts(SpeechBursts.find(segment.samples, SileroVad.SAMPLE_RATE, segment.startUs))
                 val heardWords = toHeardWords(segment, words)
                 engine.onHeard(heardWords)
-                if (verifyMutes) verify(rec, segment, segmentEndUs, expected, heardWords)
+                // Paused while the dubtitle search needs the processor (see DubtitleStatus.hunting).
+                if (verifyMutes && !com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting) {
+                    verify(rec, segment, segmentEndUs, expected, heardWords)
+                }
             }
         } finally {
             draining.set(false)

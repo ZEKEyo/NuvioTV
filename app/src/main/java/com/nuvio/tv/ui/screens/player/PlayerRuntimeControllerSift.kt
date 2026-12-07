@@ -99,7 +99,9 @@ private fun PlayerRuntimeController.siftTick() {
     }
     SiftDisplay.censor = true
     siftEngine.setLogger { Log.i(SIFT_LOG_TAG, it) }
-    siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, style.cleanSwearsListenAll, SIFT_PAD_MS)
+    // While the dubtitle search runs, "Listen to everything" waits; swear lines are still heard.
+    val listenAll = style.cleanSwearsListenAll && !com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting
+    siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, listenAll, SIFT_PAD_MS)
     siftEngine.setNoisySafe(style.siftNoisyWholeLine)
     SiftAudio.schedule = siftEngine.schedule
 
@@ -130,7 +132,7 @@ private fun PlayerRuntimeController.siftTick() {
 
     if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears, style.siftVerifyMutes) else stopSiftListening()
     // Sift only covers all speech with "Listen to everything" on; otherwise just the swear lines.
-    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.siftListening = siftListener != null && style.cleanSwearsListenAll
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.siftListening = siftListener != null && listenAll
     siftListener?.let { listener ->
         listener.playheadUs = posUs
         // Back off only while the player is actually short of data (buffering, or under 3 s buffered).

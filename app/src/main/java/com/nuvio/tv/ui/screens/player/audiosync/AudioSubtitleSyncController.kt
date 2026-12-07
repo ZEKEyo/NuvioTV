@@ -886,9 +886,11 @@ internal class AudioSubtitleSyncController(
     private fun maybeScoreDubtitles() {
         if (!DubtitleStatus.enabled || released || !enabled) return
         if (audioIsForeign()) {
+            DubtitleStatus.hunting = false
             DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): only for English audio")
             return
         }
+        DubtitleStatus.hunting = dubtitleHunting()
         val now = SystemClock.elapsedRealtime()
         if (now - lastDubtitleScoreAtMs < DUBTITLE_SCORE_INTERVAL_MS) return
         lastDubtitleScoreAtMs = now

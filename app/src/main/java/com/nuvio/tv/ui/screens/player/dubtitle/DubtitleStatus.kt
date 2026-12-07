@@ -38,6 +38,30 @@ internal object DubtitleStatus {
 
     @Volatile var siftListening: Boolean = false
 
+    /**
+     * Still looking for the dubtitle (the first half-minute or so of a video). Meanwhile Sift's
+     * extra work ("Listen to everything", "Double-check mutes") pauses so the search gets the
+     * processor; muting the swears the subtitles show carries on as usual.
+     */
+    var hunting: Boolean
+        get() = huntingFlag && android.os.SystemClock.elapsedRealtime() - huntingSetAtMs < HUNT_FRESH_MS &&
+            android.os.SystemClock.elapsedRealtime() - huntingSinceMs < HUNT_MAX_MS
+        set(value) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (value && !huntingFlag) huntingSinceMs = now
+            huntingFlag = value
+            huntingSetAtMs = now
+        }
+    @Volatile private var huntingFlag = false
+    @Volatile private var huntingSetAtMs = 0L
+    @Volatile private var huntingSinceMs = 0L
+
+    /** Not refreshed by the search for this long (it stopped): Sift's extras resume. */
+    private const val HUNT_FRESH_MS = 3_000L
+
+    /** Sift's extras are never held back longer than this per video. */
+    private const val HUNT_MAX_MS = 90_000L
+
     private val progressState = MutableStateFlow<String?>(null)
     /** One line for the subtitle list: what the dubtitle search is doing. */
     val progress: StateFlow<String?> = progressState.asStateFlow()
@@ -54,6 +78,7 @@ internal object DubtitleStatus {
     }
 
     fun clear() {
+        huntingFlag = false
         state.value = emptyMap()
         progressState.value = null
     }
