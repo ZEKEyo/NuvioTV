@@ -105,6 +105,7 @@ internal fun PlaybackSubtitlesSection(
                 setCleanSwearsListenAll(false)
                 setSiftExpectSwears(true)
                 setSiftNoisyWholeLine(true)
+                setSiftVerifyMutes(false)
                 setSubtitlesPerAddon(3)
             }
         },
@@ -119,7 +120,7 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
     SettingsToggleRow(
-        title = "Remove Profanity: listen to the audio (Nuvio Sift)",
+        title = "Listen to the audio (Nuvio Sift)",
         subtitle = "Listens a few seconds ahead on the TV itself and mutes only the swear word, not the whole " +
             "line. Needs the English speech model (Audio sync). Recommended: on. Moderate processing.",
         checked = style.cleanSwearsListen,
@@ -127,7 +128,7 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled && style.cleanSwears
     )
     SettingsToggleRow(
-        title = "Remove Profanity: listen to everything (Nuvio Sift)",
+        title = "Listen to everything (Nuvio Sift)",
         subtitle = "Transcribes all dialogue, so it also mutes swears the subtitles leave out and works with " +
             "subtitles off. Heavy: may cause stutter on 2 GB devices. Recommended: off unless needed.",
         checked = style.cleanSwearsListenAll,
@@ -135,7 +136,7 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SettingsToggleRow(
-        title = "Remove Profanity: listen for expected swears (Nuvio Sift)",
+        title = "Listen for expected swears (Nuvio Sift)",
         subtitle = "Tells the speech model which swear the subtitle says is coming, so shouted or noisy ones are " +
             "caught. Slightly more processing. Recommended: on; turn off if playback struggles. Applies next video.",
         checked = style.siftExpectSwears,
@@ -143,11 +144,20 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SettingsToggleRow(
-        title = "Remove Profanity: play it safe in noisy scenes (Nuvio Sift)",
+        title = "Play it safe in noisy scenes (Nuvio Sift)",
         subtitle = "When a crowd or loud music hides where the swear is, mutes the whole short line so nothing " +
             "slips through. Off: mutes a best guess, keeping more words but sometimes missing. Recommended: on.",
         checked = style.siftNoisyWholeLine,
         onToggle = { onUpdate { setSiftNoisyWholeLine(!style.siftNoisyWholeLine) } },
+        enabled = enabled && style.cleanSwears && style.cleanSwearsListen
+    )
+    SettingsToggleRow(
+        title = "Double-check mutes (Nuvio Sift)",
+        subtitle = "Listens again to each muted spot with the mute applied: a swear still heard gets muted, " +
+            "a cut-off neighbouring word is kept. Very heavy: doubles speech work; may fall behind in " +
+            "swear-heavy films on 2-3 GB devices. Recommended: off. Applies next video.",
+        checked = style.siftVerifyMutes,
+        onToggle = { onUpdate { setSiftVerifyMutes(!style.siftVerifyMutes) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SliderSettingsItem(

@@ -49,6 +49,8 @@ The **Remove Profanity** switch is also in the player's subtitle style panel.
 
 All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **Use recommended settings** sets them all to the recommended value at once.
 
+<p><img src="assets/screenshots/sift-settings-1.png" width="49%" alt="Sift settings, part 1" /> <img src="assets/screenshots/sift-settings-2.png" width="49%" alt="Sift settings, part 2" /></p>
+
 | Setting | What it does | Recommended | Load |
 |---|---|---|---|
 | **Remove Profanity** | Shows swear words in any subtitle as `****` and mutes them in the audio. On its own it mutes the whole subtitle line. | On | Light |
@@ -56,9 +58,10 @@ All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **U
 | **Listen to everything** | Transcribes all dialogue, so it also mutes swears the subtitles leave out and works with subtitles turned off. | Off (on only if you need it) | **Heavy**: may stutter on 2 GB devices |
 | **Listen for expected swears** | Tells the speech model which swear the subtitle says is coming, so shouted or noisy swears are still caught. Applies from the next video. | On | Moderate (turn off if playback struggles) |
 | **Play it safe in noisy scenes** | When a crowd or loud music hides exactly where the swear is, mutes the whole short line so nothing slips through. Off: mutes a best guess, which keeps more words but can miss. | On | Light |
+| **Double-check mutes** | Listens again to every muted spot with the mute applied: a swear that still comes through gets muted, and a neighbouring word that got cut off is kept. | Off | **Very heavy**: doubles the speech work; can fall behind in swear-heavy films on 2–3 GB devices |
 | **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first. | 3 | Light |
 
-**Weaker devices** (2 GB of RAM or less): keep **Listen to everything** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
+**Weaker devices** (2 GB of RAM or less): keep **Listen to everything** and **Double-check mutes** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
 
 **Large 4K files on Wi-Fi:** see [Known issues](#known-issues) for buffer settings that help.
 

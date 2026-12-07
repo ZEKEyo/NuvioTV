@@ -15,6 +15,8 @@ import java.util.TreeMap;
  */
 public final class MuteSchedule {
     private final Map<String, List<long[]>> sources = new HashMap<>();
+    /** Ranges kept audible even inside a mute (a word the double-check found was cut off). */
+    private final Map<String, long[]> allowed = new HashMap<>();
     private TreeMap<Long, Long> merged = new TreeMap<>();
     private long anonymous = 0;
     private volatile long version = 0;
@@ -40,6 +42,13 @@ public final class MuteSchedule {
         if (sources.remove(key) != null) rebuild();
     }
 
+    /** Keeps [startUs, endUs) audible even if a mute covers it. */
+    public synchronized void allow(String key, long startUs, long endUs) {
+        if (endUs <= startUs) return;
+        allowed.put(key, new long[]{startUs, endUs});
+        rebuild();
+    }
+
     public synchronized boolean has(String key) {
         return sources.containsKey(key);
     }
@@ -56,8 +65,20 @@ public final class MuteSchedule {
             else { m.put(s, e); s = r[0]; e = r[1]; }
         }
         if (e != Long.MIN_VALUE) m.put(s, e);
+        for (long[] a : allowed.values()) m = subtract(m, a[0], a[1]);
         merged = m;
         version++;
+    }
+
+    private static TreeMap<Long, Long> subtract(TreeMap<Long, Long> in, long from, long to) {
+        TreeMap<Long, Long> out = new TreeMap<>();
+        for (Map.Entry<Long, Long> r : in.entrySet()) {
+            long s = r.getKey(), e = r.getValue();
+            if (e <= from || s >= to) { out.put(s, e); continue; }
+            if (s < from) out.put(s, from);
+            if (e > to) out.put(to, e);
+        }
+        return out;
     }
 
     public synchronized boolean isMuted(long timeUs) {
@@ -80,6 +101,7 @@ public final class MuteSchedule {
 
     public synchronized void clear() {
         sources.clear();
+        allowed.clear();
         merged = new TreeMap<>();
         version++;
     }

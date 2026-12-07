@@ -39,6 +39,8 @@ internal class SiftListener(
     private val engine: SiftEngine,
     /** Tell the recogniser which swears the subtitles say are coming (Remove Profanity setting). */
     private val expectSwears: Boolean = true,
+    /** Double-check each muted spot by listening again with the mute applied (heavy). */
+    private val verifyMutes: Boolean = false,
 ) : AudioSampleSink, PlaybackPcmListener {
     private val appContext = context.applicationContext
     private val lock = Object()
@@ -248,7 +250,9 @@ internal class SiftListener(
                 }
                 segmentsHeard++
                 engine.onBursts(SpeechBursts.find(segment.samples, SileroVad.SAMPLE_RATE, segment.startUs))
-                engine.onHeard(toHeardWords(segment, words))
+                val heardWords = toHeardWords(segment, words)
+                engine.onHeard(heardWords)
+                if (verifyMutes) verify(rec, segment, segmentEndUs, expected, heardWords)
             }
         } finally {
             draining.set(false)
@@ -257,6 +261,34 @@ internal class SiftListener(
                 try { worker.execute(::drain) } catch (_: Exception) { draining.set(false) }
             }
         }
+    }
+
+    /**
+     * "Check your work": silence the planned mutes in a copy of the speech, listen again, and let
+     * the engine fix what went wrong (a swear still heard, or a neighbouring word cut off). Skipped
+     * when transcription is running behind, so it never makes Sift late.
+     */
+    private fun verify(
+        rec: SherpaSpeechToText,
+        segment: Segment,
+        segmentEndUs: Long,
+        expected: List<String>,
+        first: List<HeardWord>,
+    ) {
+        if (segment.startUs - playheadUs < VERIFY_MIN_LEAD_US) return
+        val mutes = engine.schedule.overlapping(segment.startUs, segmentEndUs)
+        if (mutes.isEmpty()) return
+        val copy = segment.samples.copyOf()
+        val rate = SileroVad.SAMPLE_RATE
+        for (m in mutes) {
+            val from = ((m[0] - segment.startUs) * rate / 1_000_000L).toInt().coerceIn(0, copy.size)
+            val to = ((m[1] - segment.startUs) * rate / 1_000_000L).toInt().coerceIn(0, copy.size)
+            for (i in from until to) copy[i] = 0f
+        }
+        val words = runCatching {
+            if (expected.isEmpty()) rec.transcribe(copy) else rec.transcribe(copy, expected)
+        }.getOrElse { return }
+        engine.onVerified(first, toHeardWords(Segment(segment.startUs, copy, segment.priority), words), mutes)
     }
 
     private fun toHeardWords(segment: Segment, words: List<Pair<Double, String>>): List<HeardWord> {
@@ -343,5 +375,7 @@ internal class SiftListener(
         /** Speech starting within this much of the playhead is transcribed first. */
         const val URGENT_US = 20_000_000L
         const val URGENT_WAIT_MS = 800
+        /** Only double-check speech at least this far ahead of playback. */
+        const val VERIFY_MIN_LEAD_US = 4_000_000L
     }
 }

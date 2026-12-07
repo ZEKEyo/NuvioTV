@@ -105,7 +105,7 @@ private fun PlayerRuntimeController.siftTick() {
     if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) siftEngine.onSeek(posUs)
     siftLastPosUs = posUs
 
-    if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears) else stopSiftListening()
+    if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears, style.siftVerifyMutes) else stopSiftListening()
     siftListener?.let { listener ->
         listener.playheadUs = posUs
         // Back off only while the player is actually short of data (buffering, or under 3 s buffered).
@@ -140,8 +140,8 @@ private fun PlayerRuntimeController.logSiftSummary(posUs: Long) {
     )
 }
 
-private fun PlayerRuntimeController.ensureSiftListening(expectSwears: Boolean) {
-    val listener = siftListener ?: SiftListener(context, siftEngine, expectSwears).also {
+private fun PlayerRuntimeController.ensureSiftListening(expectSwears: Boolean, verifyMutes: Boolean) {
+    val listener = siftListener ?: SiftListener(context, siftEngine, expectSwears, verifyMutes).also {
         siftListener = it
         SiftAudio.listener = it
     }

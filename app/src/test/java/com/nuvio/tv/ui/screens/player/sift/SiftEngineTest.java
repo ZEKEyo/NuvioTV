@@ -174,4 +174,24 @@ public class SiftEngineTest {
         e.tick(ms(9.0));
         org.junit.Assert.assertFalse("voluptuous still not muted after seek", e.schedule.isMuted(ms(10.9)));
     }
+
+    @Test
+    public void doubleCheckWidensForLeaksAndKeepsCutOffWords() {
+        SiftEngine e = new SiftEngine();
+        e.setOptions(ProfanityMatcher.standard(), true, true, 120);
+        java.util.List<HeardWord> first = java.util.Arrays.asList(w("get", 5.0, 5.2), w("a", 5.2, 5.3), w("job", 5.3, 5.55),
+            w("fucking", 5.6, 6.0), w("now", 6.05, 6.3));
+        e.onHeard(first);
+        org.junit.Assert.assertTrue(e.schedule.isMuted(ms(5.8)));
+        // Pretend the mute also covered the end of "job" (5.45-5.55).
+        e.schedule.add(ms(5.45), ms(5.6));
+        org.junit.Assert.assertTrue(e.schedule.isMuted(ms(5.5)));
+        // Second listen: "job" is gone, and a swear still came through at 6.0-6.04.
+        java.util.List<HeardWord> second = java.util.Arrays.asList(w("get", 5.0, 5.2), w("a", 5.2, 5.3), w("fuck", 6.0, 6.04),
+            w("now", 6.05, 6.3));
+        e.onVerified(first, second, e.schedule.overlapping(ms(4.9), ms(6.4)));
+        org.junit.Assert.assertFalse("job kept audible", e.schedule.isMuted(ms(5.5)));
+        org.junit.Assert.assertTrue("swear still muted", e.schedule.isMuted(ms(5.8)));
+        org.junit.Assert.assertTrue("leaked tail muted", e.schedule.isMuted(ms(6.02)));
+    }
 }

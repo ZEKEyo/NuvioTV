@@ -218,6 +218,52 @@ public final class SiftEngine {
         }
     }
 
+    /**
+     * "Check your work": the same speech was transcribed again with the planned mutes silenced.
+     * A swear still heard gets muted too; a neighbouring word that disappeared is kept audible
+     * (only outside the swears the first listen heard).
+     */
+    public void onVerified(List<HeardWord> first, List<HeardWord> second, List<long[]> mutes) {
+        synchronized (lock) {
+            for (HeardWord w : second) {
+                if (!matcher.isSwearWord(w.text)) continue;
+                schedule.set("verify:" + w.startUs / 50_000L, Collections.singletonList(
+                    new long[]{w.startUs - leadPad(w), w.endUs + tailPad(w)}));
+                log("check: swear still heard at " + clock(w.startUs) + "-" + clock(w.endUs) + ", muted it too");
+            }
+            for (long[] r : mutes) {
+                for (HeardWord w : first) {
+                    if (matcher.isSwearWord(w.text) || w.endUs <= r[0] || w.startUs >= r[1]) continue;
+                    boolean survived = false;
+                    for (HeardWord v : second) {
+                        if (Math.abs(v.startUs - w.startUs) < 250_000L
+                            && WordLocator.similar(WordLocator.normalize(v.text), WordLocator.normalize(w.text))) {
+                            survived = true;
+                            break;
+                        }
+                    }
+                    if (survived) continue;
+                    long from = Math.max(w.startUs, r[0]), to = Math.min(w.endUs, r[1]);
+                    // Never give back time where a swear was heard, by either listen.
+                    for (HeardWord x : first) if (matcher.isSwearWord(x.text)) { long[] t = trimAround(from, to, x); from = t[0]; to = t[1]; }
+                    for (HeardWord x : second) if (matcher.isSwearWord(x.text)) { long[] t = trimAround(from, to, x); from = t[0]; to = t[1]; }
+                    if (to - from < 40_000L) continue;
+                    schedule.allow("keep:" + w.startUs / 50_000L, from, to);
+                    log("check: \"" + w.text + "\" was cut off at " + clock(from) + "-" + clock(to) + ", kept it audible");
+                }
+            }
+        }
+    }
+
+    /** Shrinks [from, to) so it doesn't overlap the word (plus a little), keeping the larger side. */
+    private static long[] trimAround(long from, long to, HeardWord x) {
+        long xs = x.startUs - EXACT_PAD_US, xe = x.endUs + EXACT_PAD_US;
+        if (xe <= from || xs >= to) return new long[]{from, to};
+        long left = xs - from, right = to - xe;
+        if (left <= 0 && right <= 0) return new long[]{from, from};
+        return left >= right ? new long[]{from, xs} : new long[]{xe, to};
+    }
+
     /** Bursts of speech sound in a transcribed segment (see {@link SpeechBursts}). */
     public void onBursts(List<long[]> found) {
         synchronized (lock) {

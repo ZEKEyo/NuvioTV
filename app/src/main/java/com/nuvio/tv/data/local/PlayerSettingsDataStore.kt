@@ -164,6 +164,8 @@ data class SubtitleStyleSettings(
     val siftExpectSwears: Boolean = true,
     /** Sift: in noisy scenes, mute the whole line when the swear can't be pinpointed. */
     val siftNoisyWholeLine: Boolean = true,
+    /** Sift: listen again to each muted spot to fix leaks and cut-off words (heavy). */
+    val siftVerifyMutes: Boolean = false,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -803,6 +805,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitlesPerAddonKey = intPreferencesKey("sift_subtitles_per_addon")
     private val siftExpectSwearsKey = booleanPreferencesKey("sift_expect_swears")
     private val siftNoisyWholeLineKey = booleanPreferencesKey("sift_noisy_whole_line")
+    private val siftVerifyMutesKey = booleanPreferencesKey("sift_verify_mutes")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1289,6 +1292,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         subtitlesPerAddon = prefs[subtitlesPerAddonKey] ?: 0,
                         siftExpectSwears = prefs[siftExpectSwearsKey] ?: true,
                         siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
+                        siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2081,6 +2085,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setCleanSwearsListenAll(enabled: Boolean) {
         store().edit { prefs -> prefs[cleanSwearsListenAllKey] = enabled }
+    }
+
+    suspend fun setSiftVerifyMutes(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftVerifyMutesKey] = enabled }
     }
 
     suspend fun setSiftNoisyWholeLine(enabled: Boolean) {
