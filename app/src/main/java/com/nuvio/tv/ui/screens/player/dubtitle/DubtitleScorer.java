@@ -67,9 +67,14 @@ public final class DubtitleScorer {
 
     /** @return the score, or null when too few words were heard to judge (under 25). */
     public static Score score(List<Word> heard, List<Word> subtitle) {
+        return score(heard, subtitle, 25);
+    }
+
+    /** As {@link #score(List, List)}, judging from as few as {@code minUseful} useful heard words. */
+    public static Score score(List<Word> heard, List<Word> subtitle, int minUseful) {
         List<Word> useful = new ArrayList<>();
         for (Word w : heard) if (w.text.length() >= 2 && !STOP.contains(w.text)) useful.add(w);
-        if (useful.size() < 25 || subtitle.isEmpty()) return null;
+        if (useful.size() < minUseful || subtitle.isEmpty()) return null;
         Map<String, List<Long>> byText = new HashMap<>();
         for (Word w : subtitle) byText.computeIfAbsent(w.text, k -> new ArrayList<>()).add(w.ms);
 

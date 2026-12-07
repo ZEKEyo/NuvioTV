@@ -30,6 +30,22 @@ internal object DubtitleStatus {
      */
     @Volatile var extraHeard: (() -> List<Pair<Long, String>>)? = null
 
+    /** Words needed before a first, provisional score is shown. */
+    const val FIRST_LOOK_WORDS = 15
+
+    /** Words needed before a match may switch subtitles. */
+    const val SWITCH_WORDS = 25
+
+    @Volatile var siftListening: Boolean = false
+
+    private val progressState = MutableStateFlow<String?>(null)
+    /** One line for the subtitle list: what the dubtitle search is doing. */
+    val progress: StateFlow<String?> = progressState.asStateFlow()
+
+    fun publishProgress(text: String?) {
+        progressState.value = text
+    }
+
     private val state = MutableStateFlow<Map<String, DubtitleScorer.Score>>(emptyMap())
     val scores: StateFlow<Map<String, DubtitleScorer.Score>> = state.asStateFlow()
 
@@ -39,6 +55,7 @@ internal object DubtitleStatus {
 
     fun clear() {
         state.value = emptyMap()
+        progressState.value = null
     }
 
     /** The url of the best-matching subtitle, if it counts as a dubtitle. */

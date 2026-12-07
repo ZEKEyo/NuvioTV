@@ -180,6 +180,8 @@ internal class AudioSyncFallback private constructor(
             }
         }
         startTicker()
+        // Nuvio Sift: score dubtitles while AutoSync works, instead of after it.
+        listenForDubtitles(follow = false)
     }
 
     /**
@@ -213,11 +215,12 @@ internal class AudioSyncFallback private constructor(
      * subtitle can be scored against the dub (see AudioSubtitleSyncController). Audio sync's own
      * retiming is only applied when Audio sync is on, or to a near-perfect dubtitle.
      */
-    fun listenForDubtitles(url: String? = runtime._uiState.value.selectedAddonSubtitle?.url) {
+    fun listenForDubtitles(url: String? = runtime._uiState.value.selectedAddonSubtitle?.url, follow: Boolean = true) {
         if (!DubtitleStatus.enabled || url == null || target.get() != null) return
         controller.enabled = true
         controller.samplingMode = AudioSyncSettings.samplingMode.value
         controller.prepareRecognizer()
+        if (DubtitleStatus.progress.value == null) DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): getting ready…")
         if (!armed) {
             armed = true
             val type = runtime.contentType
@@ -234,21 +237,22 @@ internal class AudioSyncFallback private constructor(
         dubtitleJob?.cancel()
         dubtitleJob = scope.launch {
             var waitedMs = 0L
-            if (!isMpv) {
+            if (!isMpv && follow) {
                 while (runtime.activeSidecarSubtitleKey == url && runtime.sidecarTimedCues.isEmpty() && waitedMs < CUES_WAIT_MS) {
                     delay(CUES_POLL_MS)
                     waitedMs += CUES_POLL_MS
                 }
             }
             val subtitle = runtime._uiState.value.selectedAddonSubtitle?.takeIf { it.url == url } ?: return@launch
-            val generation = if (isMpv) null else runtime.currentSidecarGenerationFor(url)
+            val generation = if (isMpv || !follow) null else runtime.currentSidecarGenerationFor(url)
             val shown = runtime.sidecarTimedCues
             val cues = if (generation != null && shown.isNotEmpty()) shown else downloadCues(url, subtitle.headers.orEmpty())
             if (cues.isEmpty() || runtime._uiState.value.selectedAddonSubtitle?.url != url || target.get() != null) return@launch
             dubtitleOnly = true
+            controller.dubtitleOnlyMode = true
             when {
                 generation != null -> target.set(Target(url, cues, generation))
-                isMpv && isMpvShowing(url) -> target.set(Target(url, cues, generation = 0L))
+                follow && isMpv && isMpvShowing(url) -> target.set(Target(url, cues, generation = 0L))
             }
             appliedModel = null
             lockConfirmed = false
@@ -283,6 +287,10 @@ internal class AudioSyncFallback private constructor(
             return false
         }
         takeOverJob?.cancel()
+        // Audio sync takes over: its retiming applies again (dubtitles keep scoring meanwhile).
+        dubtitleJob?.cancel()
+        dubtitleOnly = false
+        controller.dubtitleOnlyMode = false
         statusRun = AutoSyncSyncedSubtitle.start(url)
         if (isMpv) {
             takeOverJob = scope.launch { takeOverMpv(url) }
@@ -364,6 +372,7 @@ internal class AudioSyncFallback private constructor(
         dubtitleJob = null
         val wasDubtitleOnly = dubtitleOnly
         dubtitleOnly = false
+        controller.dubtitleOnlyMode = false
         AutoSyncSyncedSubtitle.end(statusRun)
         statusRun = null
         candidatesJob?.cancel()

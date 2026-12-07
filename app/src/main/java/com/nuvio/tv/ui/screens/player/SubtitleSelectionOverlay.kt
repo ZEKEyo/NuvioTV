@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -790,6 +791,17 @@ private fun SubtitleOptionsRail(
             }
 
             else -> {
+                // Nuvio Sift: what the dubtitle search is doing, so a wait doesn't look like nothing happening.
+                val dubtitleProgress by com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.progress.collectAsState()
+                dubtitleProgress?.let { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = NuvioTheme.colors.TextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 LazyColumn(
                     state = listState,
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
@@ -1282,6 +1294,12 @@ private fun SubtitleOptionCard(
     val isRtl = isRtlLayout()
     val moveLeftKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_RIGHT else android.view.KeyEvent.KEYCODE_DPAD_LEFT
     val moveRightKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+    // Nuvio Sift: match labels update live while the list is open (the order stays put).
+    val liveScores by com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.scores.collectAsState()
+    val subtitleUrl = item.addonSubtitle?.url
+    val livePercent = subtitleUrl?.let { liveScores[it]?.percent } ?: item.matchPercent
+    val liveBest = if (liveScores.isEmpty()) item.isBestMatch
+        else subtitleUrl != null && subtitleUrl == com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.bestDubtitleUrl(liveScores)
 
     Card(
         onClick = onClick,
@@ -1374,19 +1392,19 @@ private fun SubtitleOptionCard(
                         SubtitleFormatBadge(label = badge, selected = item.isSelected)
                     }
                 }
-                item.matchPercent?.let { percent ->
+                livePercent?.let { percent ->
                     val isDubtitle = percent >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT
                     Text(
                         text = buildString {
-                            if (item.isBestMatch) append("★ ")
+                            if (liveBest) append("★ ")
                             append(if (isDubtitle) "Dubtitle" else "Subtitle")
                             append(": matches ").append(percent).append('%')
-                            if (item.isBestMatch) append(" · best match")
+                            if (liveBest) append(" · best match")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = when {
                             item.isSelected -> metaColor
-                            item.isBestMatch -> Color(0xFF5BE38A)
+                            liveBest -> Color(0xFF5BE38A)
                             isDubtitle -> Color(0xFFA7E8BD)
                             else -> metaColor
                         },

@@ -865,6 +865,9 @@ internal class AudioSubtitleSyncController(
     @Volatile private var dubtitleSwitchDone = false
     @Volatile private var dubtitleNotified: String? = null
 
+    /** Set by the fallback: listening only for dubtitles, not syncing. */
+    @Volatile var dubtitleOnlyMode: Boolean = false
+
     private fun resetDubtitles() {
         DubtitleStatus.clear()
         dubtitleFetched.clear()
@@ -881,7 +884,11 @@ internal class AudioSubtitleSyncController(
     }
 
     private fun maybeScoreDubtitles() {
-        if (!DubtitleStatus.enabled || released || !enabled || audioIsForeign()) return
+        if (!DubtitleStatus.enabled || released || !enabled) return
+        if (audioIsForeign()) {
+            DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): only for English audio")
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if (now - lastDubtitleScoreAtMs < DUBTITLE_SCORE_INTERVAL_MS) return
         lastDubtitleScoreAtMs = now
@@ -903,7 +910,10 @@ internal class AudioSubtitleSyncController(
         }
         val heard = asr?.heardWords().orEmpty()
         val extra = runCatching { DubtitleStatus.extraHeard?.invoke() }.getOrNull().orEmpty()
-        if (heard.isEmpty() && extra.isEmpty()) return
+        if (heard.isEmpty() && extra.isEmpty()) {
+            DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): listening to the audio…")
+            return
+        }
         val ready = english.count { parsedReferences.containsKey(it.url) || it.url == session?.key }
         val stamp = (heard.size + extra.size) * 1_000 + ready
         if (stamp == lastDubtitleHeard || !dubtitleScoring.compareAndSet(false, true)) return
@@ -947,10 +957,28 @@ internal class AudioSubtitleSyncController(
             if (dialogue.isEmpty()) continue
             val words = ArrayList<DubtitleScorer.Word>()
             dialogue.forEach { (start, end, text) -> DubtitleScorer.cueWords(start, end, text, words) }
-            DubtitleScorer.score(heardWords, words)?.let { scores[candidate.url] = it }
+            DubtitleScorer.score(heardWords, words, DubtitleStatus.FIRST_LOOK_WORDS)?.let { scores[candidate.url] = it }
         }
-        if (sourceKey != source || released || scores.isEmpty()) return
+        if (sourceKey != source || released) return
+        if (scores.isEmpty()) {
+            val pending = english.size - english.count { parsedReferences.containsKey(it.url) }
+            DubtitleStatus.publishProgress(
+                "Dubtitles (Nuvio Sift): listening… ${heardWords.size} words heard" +
+                    if (pending > 0) ", $pending subtitles still downloading" else ""
+            )
+            return
+        }
         DubtitleStatus.publish(scores)
+        val top = scores.entries.maxByOrNull { it.value.percent }!!
+        DubtitleStatus.publishProgress(
+            when {
+                top.value.percent >= DubtitleStatus.DUBTITLE_PERCENT ->
+                    "Dubtitles (Nuvio Sift): best match ${top.value.percent}% (${labelOf(top.key)})"
+                top.value.heardWords >= DubtitleStatus.CONFIDENT_WORDS ->
+                    "Dubtitles (Nuvio Sift): no dubtitle among these (best ${top.value.percent}%)"
+                else -> "Dubtitles (Nuvio Sift): checking… best ${top.value.percent}% so far"
+            }
+        )
         DubtitleMemory.remember(appContext, contentKey, scores)
         val ranked = scores.entries.sortedByDescending { rank(it.key, it.value) }
         dubLog(
@@ -973,7 +1001,8 @@ internal class AudioSubtitleSyncController(
         val current = session ?: return
         val runnerUp = scores.filterKeys { it != bestKey }.values.maxOfOrNull { it.percent } ?: 0
         // A clear winner (35+ points ahead of every other subtitle) is trusted from the first 25 words.
-        val sure = best.heardWords >= DubtitleStatus.CONFIDENT_WORDS || best.percent - runnerUp >= DubtitleStatus.CLEAR_LEAD
+        val sure = best.heardWords >= DubtitleStatus.CONFIDENT_WORDS ||
+            (best.heardWords >= DubtitleStatus.SWITCH_WORDS && best.percent - runnerUp >= DubtitleStatus.CLEAR_LEAD)
         if (best.percent < DubtitleStatus.AUTO_SWITCH_PERCENT || !sure) return
         if (bestKey == current.key) {
             if (dubtitleNotified != bestKey) {
@@ -1421,6 +1450,7 @@ internal class AudioSubtitleSyncController(
         )
         // Publish the engine and attach any model under the same lock as model completion.
         // Otherwise both threads can see the other's field as null and miss the handoff.
+        engine.skipPlaybackSegments = { dubtitleOnlyMode && DubtitleStatus.siftListening }
         synchronized(recognizerLock) {
             recognizer?.let(engine::setRecognizer)
             asr = engine

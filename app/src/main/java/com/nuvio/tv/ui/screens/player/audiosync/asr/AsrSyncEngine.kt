@@ -132,6 +132,9 @@ internal class AsrSyncEngine(
     @Volatile
     private var listening = true
 
+    /** Nuvio Sift: when true, only sampled spots are transcribed (see the controller). */
+    @Volatile var skipPlaybackSegments: () -> Boolean = { false }
+
     /** Heard words so far; exposed for diagnostics. */
     val heardWordCount: Int get() = synchronized(lock) { heard.size }
 
@@ -321,6 +324,9 @@ internal class AsrSyncEngine(
             // Once synced, keep listening just ahead of the playhead: a scene the release adds or
             // cuts shows up as a new offset there before it is on screen.
             if (locked && !segment.spread && !nearPlayhead(segment)) continue
+            // Nuvio Sift: Sift's own listener already transcribes what plays; spend this model on
+            // the sampled spots instead of doing the same work twice.
+            if (!segment.spread && skipPlaybackSegments()) continue
             val words = try {
                 recognizer.transcribe(segment.samples)
             } catch (error: Throwable) {
