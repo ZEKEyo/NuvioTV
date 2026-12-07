@@ -18,8 +18,17 @@ internal object DubtitleStatus {
     /** Words heard before a score is trusted enough to stop sampling or switch. */
     const val CONFIDENT_WORDS = 45
 
+    /** Points ahead of every other subtitle that make a match sure before [CONFIDENT_WORDS]. */
+    const val CLEAR_LEAD = 35
+
     @Volatile var enabled: Boolean = true
     @Volatile var autoSwitch: Boolean = true
+
+    /**
+     * Words Sift's profanity listener has already transcribed (media ms, text). Scored alongside
+     * Audio sync's own, so the two speech models' work adds up instead of being done twice.
+     */
+    @Volatile var extraHeard: (() -> List<Pair<Long, String>>)? = null
 
     private val state = MutableStateFlow<Map<String, DubtitleScorer.Score>>(emptyMap())
     val scores: StateFlow<Map<String, DubtitleScorer.Score>> = state.asStateFlow()

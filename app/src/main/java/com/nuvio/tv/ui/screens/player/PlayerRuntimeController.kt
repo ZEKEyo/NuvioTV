@@ -683,6 +683,7 @@ class PlayerRuntimeController(
     internal var siftHeadStartPending: Boolean = false
     internal var siftHeadStartDeadlineMs: Long = 0L
     internal var siftHolding: Boolean = false
+    internal var siftDubtitleSource: Any? = null
     internal var siftTrackCheckAtMs: Long = 0L
     internal var siftSummaryAtMs: Long = 0L
     internal var siftLineMuted: Boolean = false

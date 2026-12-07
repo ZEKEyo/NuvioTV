@@ -30,7 +30,7 @@ public final class DubtitleScorer {
         /** Add this to the subtitle's times to line them up with the audio. */
         public final long offsetMs;
         public final int heardWords;
-        Score(int percent, long offsetMs, int heardWords) {
+        public Score(int percent, long offsetMs, int heardWords) {
             this.percent = percent; this.offsetMs = offsetMs; this.heardWords = heardWords;
         }
         @Override public String toString() { return percent + "% at " + offsetMs + " ms (" + heardWords + " words)"; }
