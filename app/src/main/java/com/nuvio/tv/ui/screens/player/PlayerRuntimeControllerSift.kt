@@ -100,6 +100,7 @@ private fun PlayerRuntimeController.siftTick() {
 
     val posMs = currentPlaybackPositionMs() ?: return
     val posUs = posMs * 1_000L
+    SiftAudio.audioDelayUs = audioDelayUs.get()
     if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) siftEngine.onSeek(posUs)
     siftLastPosUs = posUs
 
@@ -130,7 +131,9 @@ private fun PlayerRuntimeController.logSiftSummary(posUs: Long) {
         SIFT_LOG_TAG,
         "summary at ${posUs / 1_000_000L}s: ${listener?.status ?: "not listening"}, transcribed ahead=$aheadText, " +
             "queued=${listener?.pendingSegments ?: 0}, segments=${listener?.segmentsHeard ?: 0}, " +
-            "cues=${if (siftEngine.cuesKnown()) "known ahead" else "built-in/unknown"}, ${siftEngine.stats()}"
+            "cues=${if (siftEngine.cuesKnown()) "known ahead" else "built-in/unknown"}, ${siftEngine.stats()}, " +
+            "player=${if (isUsingMpvEngine()) "mpv" else if (SiftAudio.outputIsPcm) "exo pcm" else "exo passthrough"}, " +
+            "audioDelay=${audioDelayUs.get() / 1000}ms"
     )
 }
 
@@ -251,8 +254,11 @@ private fun PlayerRuntimeController.onSiftVisibleText(state: SubtitleCueState) {
 }
 
 private fun PlayerRuntimeController.applySiftMute(posUs: Long) {
-    val scheduled = siftEngine.schedule.isMuted(posUs)
+    // The mute schedule is in the film's audio time. With an audio delay, the audio heard at the
+    // current position is delay away from it (both players play audio later for a positive delay).
+    val delayUs = audioDelayUs.get()
     if (isUsingMpvEngine()) {
+        val scheduled = siftEngine.schedule.isMuted(posUs - delayUs)
         val want = scheduled || siftLineMuted
         if (want != siftMpvMuted) {
             siftMpvMuted = want
@@ -262,6 +268,7 @@ private fun PlayerRuntimeController.applySiftMute(posUs: Long) {
     }
     // ExoPlayer: scheduled words are silenced in the audio output itself; the volume is only used
     // for whole-line fallbacks, and for passthrough audio, which can't be edited.
+    val scheduled = siftEngine.schedule.isMuted(posUs + delayUs)
     val want = siftLineMuted || (scheduled && !SiftAudio.outputIsPcm)
     if (want != siftExoMuted) {
         siftExoMuted = want

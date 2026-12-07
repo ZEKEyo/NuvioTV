@@ -34,6 +34,12 @@ internal object SiftAudio {
 
     /** False while the output is passthrough (still encoded), where samples can't be silenced. */
     @Volatile var outputIsPcm: Boolean = true
+
+    /**
+     * The player's audio delay (Audio sync / manual). Nuvio shifts audio sample times by it, so the
+     * output sees media time minus this; the mute schedule is in media time.
+     */
+    @Volatile var audioDelayUs: Long = 0L
         private set
 
     fun wrapExtractors(factory: ExtractorsFactory): ExtractorsFactory =
@@ -51,9 +57,9 @@ internal object SiftAudio {
         // The tap hears the original audio; muting happens after it.
         PlaybackAudioTap(MuteSink(sink), object : PlaybackPcmListener {
             override fun wantsPlaybackPcm(mediaTimeUs: Long, durationUs: Long): Boolean =
-                listener?.wantsPlaybackPcm(mediaTimeUs, durationUs) == true
+                listener?.wantsPlaybackPcm(mediaTimeUs + audioDelayUs, durationUs) == true
             override fun onPlaybackPcm(mono: FloatArray, frames: Int, sampleRate: Int, mediaTimeUs: Long) {
-                listener?.onPlaybackPcm(mono, frames, sampleRate, mediaTimeUs)
+                listener?.onPlaybackPcm(mono, frames, sampleRate, mediaTimeUs + audioDelayUs)
             }
         })
 
@@ -100,7 +106,7 @@ internal object SiftAudio {
         private fun needsMute(buffer: ByteBuffer, presentationTimeUs: Long, f: Format, plan: MuteSchedule): Boolean {
             if (plan.size() == 0) return false
             val frameBytes = (if (f.pcmEncoding == C.ENCODING_PCM_FLOAT) 4 else 2) * f.channelCount
-            val startUs = presentationTimeUs - streamOffsetUs
+            val startUs = presentationTimeUs - streamOffsetUs + audioDelayUs
             val durationUs = buffer.remaining() / frameBytes * 1_000_000L / f.sampleRate
             return plan.overlapping(startUs - PcmMuter.RAMP_US, startUs + durationUs + PcmMuter.RAMP_US).isNotEmpty()
         }
@@ -118,7 +124,7 @@ internal object SiftAudio {
             out.flip()
             runCatching {
                 PcmMuter.apply(out, f.pcmEncoding == C.ENCODING_PCM_FLOAT, f.channelCount, f.sampleRate,
-                    presentationTimeUs - streamOffsetUs, plan)
+                    presentationTimeUs - streamOffsetUs + audioDelayUs, plan)
             }.onFailure { Log.w("Sift", "mute failed: ${it.message}") }
             return out
         }

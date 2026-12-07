@@ -216,12 +216,25 @@ public final class SiftEngine {
             : lastHeardEndUs == Long.MIN_VALUE ? "nothing transcribed yet"
             : lastHeardEndUs < c.endUs ? "speech not transcribed yet (behind by " + (c.endUs - lastHeardEndUs) / 1000 + " ms)"
             : "could not align line with heard words";
-        List<long[]> spans = !c.markerSpans.isEmpty() ? c.markerSpans : estimateSpans(c.text, c.startUs, c.endUs, matcher);
+        List<long[]> spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans) : estimateSpans(c.text, c.startUs, c.endUs, matcher);
         for (long[] s : spans) schedule.add(s[0], s[1]);
         resolved[i] = true;
         fallbacks++;
         log("fallback " + describe(spans) + " for line " + clock(c.startUs) + "-" + clock(c.endUs) + " (" + reason + ") \""
             + matcher.censor(c.text) + "\"");
+    }
+
+    /** The addon pads its estimated swear windows generously; keep a tighter window around the middle. */
+    static final long MARKER_HALF_US = 300_000L;
+
+    static List<long[]> narrowMarkerSpans(List<long[]> spans) {
+        List<long[]> out = new ArrayList<>();
+        for (long[] s : spans) {
+            long mid = (s[0] + s[1]) / 2;
+            long half = Math.min((s[1] - s[0]) / 2, MARKER_HALF_US);
+            out.add(new long[]{mid - half, mid + half});
+        }
+        return out;
     }
 
     /**
