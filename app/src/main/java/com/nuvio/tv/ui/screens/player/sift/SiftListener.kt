@@ -336,7 +336,7 @@ internal class SiftListener(
         const val NEXT_WORD_GUARD_US = 60_000L
         const val TYPICAL_WORD_BASE_US = 150_000L
         const val TYPICAL_WORD_PER_LETTER_US = 55_000L
-        const val RECOGNIZER_THREADS = 1
+        const val RECOGNIZER_THREADS = 2
         const val STARVED_WAIT_MS = 4_000
         /** Speech starting within this much of the playhead is transcribed first. */
         const val URGENT_US = 20_000_000L

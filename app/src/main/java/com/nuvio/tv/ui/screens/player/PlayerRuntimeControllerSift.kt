@@ -107,10 +107,12 @@ private fun PlayerRuntimeController.siftTick() {
     if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears) else stopSiftListening()
     siftListener?.let { listener ->
         listener.playheadUs = posUs
-        // Back off while the player is buffering or has less than 8 s buffered.
+        // Back off only while the player is actually short of data (buffering, or under 3 s buffered).
+        // The stalls we saw were the network, not the processor, so a stricter back-off just made
+        // the speech model fall behind after every start and seek.
         listener.playerStarved = _exoPlayer?.let { exo ->
             exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
-                exo.bufferedPosition - exo.currentPosition < 8_000L
+                exo.bufferedPosition - exo.currentPosition < 3_000L
         } ?: false
     }
     refreshSiftCues()
