@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
 /**
  * Sift profanity filter, wired into the player.
  *
- * With "Clean swears" on (subtitle settings), every subtitle, built-in or from an addon, is
+ * With "Remove Profanity" on (subtitle settings), every subtitle, built-in or from an addon, is
  * censored on screen, and swears are muted:
  *  - Listening on: audio is heard ahead of playback and transcribed on-device, and each swear is
  *    placed on the exact word ([com.nuvio.tv.ui.screens.player.sift.SiftEngine]).

@@ -40,8 +40,9 @@ You need an Android TV / Google TV device and, for the first install, a PC on th
 1. Open **Nuvio Sift** and sign in with the QR code (your Nuvio account), or continue without an account.
 2. Go to **Settings → Playback → Subtitles**:
    - Turn on **Auto Sync Subtitles** and **Sync subtitles to audio**, then select **English speech model → Download** (about 74 MB, one time). This is the model Sift listens with.
-   - Turn on **Clean swears**. **Listen to the audio** is on by default; **listen to everything** is optional (catches more, uses more processing).
-3. Play something and pick a subtitle. The **Clean swears** switch is also in the player's subtitle style panel.
+   - Turn on **Remove Profanity**. **Listen to the audio** is on by default; **listen to everything** is optional (catches more, uses more processing). Settings added by this fork are marked **(Nuvio Sift)**.
+   - Optional: **Subtitles per addon** shortens long subtitle lists (Sift's subtitles are listed first).
+3. Play something and pick a subtitle. The **Remove Profanity** switch is also in the player's subtitle style panel.
 
 ### Installing an APK with adb
 1. On the TV: **Settings → System → About**, select **Android TV OS build** 7 times. Then **Settings → System → Developer options**: turn on **USB debugging** (and **Wireless debugging** if it's there).

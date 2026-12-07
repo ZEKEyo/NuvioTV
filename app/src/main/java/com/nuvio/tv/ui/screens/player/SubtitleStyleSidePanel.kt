@@ -132,7 +132,7 @@ internal fun SubtitleStyleSidePanel(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Clean swears",
+                        text = "Remove Profanity (Nuvio Sift)",
                         style = MaterialTheme.typography.labelMedium,
                         color = Color.White.copy(alpha = 0.8f)
                     )

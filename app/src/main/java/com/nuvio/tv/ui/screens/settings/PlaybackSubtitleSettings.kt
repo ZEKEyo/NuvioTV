@@ -92,39 +92,38 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setSubtitleStripSdh(!style.stripSdh) } },
         enabled = enabled
     )
-    // Sift profanity filter
+    // Settings added by Nuvio Sift
     SettingsToggleRow(
-        title = "Clean swears",
-        subtitle = "Censors swear words in any subtitle, built-in or addon, and mutes them in the audio.",
+        title = "Remove Profanity (Nuvio Sift)",
+        subtitle = "Censors swear words in any subtitle, built-in or from an addon, and mutes them in the audio.",
         checked = style.cleanSwears,
         onToggle = { onUpdate { setCleanSwears(!style.cleanSwears) } },
         enabled = enabled
     )
     SettingsToggleRow(
-        title = "Clean swears: listen to the audio",
-        subtitle = "Mutes only the swear word itself instead of the whole line. Needs the speech model " +
-            "(download it under Audio sync).",
+        title = "Remove Profanity: listen to the audio (Nuvio Sift)",
+        subtitle = "Mutes only the swear word, not the whole subtitle line, by listening a few seconds ahead " +
+            "on the TV itself. Needs the English speech model (download it under Audio sync).",
         checked = style.cleanSwearsListen,
         onToggle = { onUpdate { setCleanSwearsListen(!style.cleanSwearsListen) } },
         enabled = enabled && style.cleanSwears
     )
     SettingsToggleRow(
-        title = "Clean swears: listen to everything",
-        subtitle = "Also catches swears the subtitles leave out, and works with no subtitles. Uses more processing.",
+        title = "Remove Profanity: listen to everything (Nuvio Sift)",
+        subtitle = "Also mutes swears the subtitles leave out, and works with subtitles turned off. " +
+            "Uses more processing.",
         checked = style.cleanSwearsListenAll,
         onToggle = { onUpdate { setCleanSwearsListenAll(!style.cleanSwearsListenAll) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SliderSettingsItem(
-        title = "Addon subtitles per language",
-        subtitle = "Shortens the subtitle list. Built-in subtitles always show; Sift's come first, then " +
-            "your other addons in order.",
-        value = style.addonSubtitlesPerLanguage,
-        valueText = if (style.addonSubtitlesPerLanguage == 0) "All" else style.addonSubtitlesPerLanguage.toString(),
-        minValue = 0,
-        maxValue = 20,
-        step = 1,
-        onValueChange = { count -> onUpdate { setAddonSubtitlesPerLanguage(count) } },
+        title = "Subtitles per addon (Nuvio Sift)",
+        subtitle = "How many subtitles each addon can list per language. Built-in subtitles always show, " +
+            "and Sift's are listed first.",
+        values = SUBTITLES_PER_ADDON_VALUES,
+        selected = style.subtitlesPerAddon,
+        valueText = if (style.subtitlesPerAddon == 0) "All" else style.subtitlesPerAddon.toString(),
+        onValueChange = { count -> onUpdate { setSubtitlesPerAddon(count) } },
         enabled = enabled
     )
 
@@ -302,3 +301,6 @@ internal fun SubtitleSettingsDialogs(
         else -> Unit
     }
 }
+
+/** 1 to 10 subtitles per addon, then All (stored as 0). */
+private val SUBTITLES_PER_ADDON_VALUES = (1..10).toList() + 0

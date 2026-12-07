@@ -314,7 +314,7 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setCleanSwearsListenAll(enabled: Boolean) = playerSettingsDataStore.setCleanSwearsListenAll(enabled)
 
-    suspend fun setAddonSubtitlesPerLanguage(count: Int) = playerSettingsDataStore.setAddonSubtitlesPerLanguage(count)
+    suspend fun setSubtitlesPerAddon(count: Int) = playerSettingsDataStore.setSubtitlesPerAddon(count)
 
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)

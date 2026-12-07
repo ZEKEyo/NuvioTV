@@ -170,7 +170,7 @@ internal fun SubtitleSelectionOverlay(
             internalTracks = sessionInternalTracks,
             addonSubtitles = sessionAddonSubtitles,
             installedAddonOrder = sessionInstalledSubtitleAddonOrder,
-            addonLimit = subtitleStyle.addonSubtitlesPerLanguage,
+            perAddonLimit = subtitleStyle.subtitlesPerAddon,
             selectedOptionId = activeSelectedOptionId,
             builtInLabel = builtInLabel,
             forcedLabel = forcedLabel,
@@ -2094,7 +2094,7 @@ private fun buildSubtitleOptionRailItems(
     internalTracks: List<TrackInfo>,
     addonSubtitles: List<Subtitle>,
     installedAddonOrder: List<String>,
-    addonLimit: Int = 0,
+    perAddonLimit: Int = 0,
     selectedOptionId: String?,
     builtInLabel: String,
     forcedLabel: String,
@@ -2155,12 +2155,22 @@ private fun buildSubtitleOptionRailItems(
                 { (index, _) -> index }
             )
         )
-        .map { (_, subtitle) -> toAddonItem(subtitle) }
-        .let { items ->
-            // Keep only the best-ranked addon subtitles, but never hide the one that's playing.
-            if (addonLimit <= 0 || items.size <= addonLimit) items
-            else items.take(addonLimit) + items.drop(addonLimit).filter { it.isSelected }
+        .map { (_, subtitle) -> subtitle }
+        .let { ranked ->
+            // Each addon lists at most perAddonLimit subtitles (its first ones), but the one that's
+            // playing is never hidden.
+            if (perAddonLimit <= 0) ranked
+            else {
+                val shown = mutableMapOf<String, Int>()
+                ranked.filter { subtitle ->
+                    val n = shown.getOrDefault(subtitle.addonName, 0)
+                    val keep = n < perAddonLimit || addonSubtitleOptionId(subtitle) == selectedOptionId
+                    if (keep) shown[subtitle.addonName] = n + 1
+                    keep
+                }
+            }
         }
+        .map(::toAddonItem)
 
     return internalItems + streamProvidedItems + addonFetchedItems
 }
