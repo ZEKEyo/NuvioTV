@@ -199,6 +199,7 @@ internal class AudioSyncFallback private constructor(
                 language = subtitle.lang,
                 headers = subtitle.headers.orEmpty(),
                 label = subtitle.addonName,
+                name = listOfNotNull(subtitle.label, subtitle.id).joinToString(" "),
             )
         }
     }
@@ -221,6 +222,8 @@ internal class AudioSyncFallback private constructor(
         controller.samplingMode = AudioSyncSettings.samplingMode.value
         controller.prepareRecognizer()
         if (DubtitleStatus.progress.value == null) DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): getting ready…")
+        DubtitleStatus.sourceName = runtime.currentFilename ?: runtime._uiState.value.currentStreamName
+        DubtitleStatus.episode = runtime.playingSubtitleEpisode()?.episode
         if (DubtitleStatus.meter.value == null) DubtitleStatus.publishMeter(DubtitleStatus.Meter(0.03f, "Finding dubtitle…", false))
         if (!armed) {
             armed = true

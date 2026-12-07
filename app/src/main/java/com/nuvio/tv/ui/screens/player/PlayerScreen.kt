@@ -1631,12 +1631,17 @@ fun PlayerScreen(
             )
         }
 
+        // Nuvio Sift: the auto-generated dubtitle, when chosen.
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitleCaption(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 64.dp)
+                .zIndex(1.9f)
+        )
+
         // Nuvio Sift: quiet dubtitle search meter, under the clock's corner.
         com.nuvio.tv.ui.screens.player.dubtitle.DubtitleMeter(
-            // Only where a dub is likely: more than one audio language (dual audio). On a film in its
-            // own English, every good subtitle matches and the meter would just be noise.
-            hidden = uiState.showSubtitleOverlay || uiState.error != null || uiState.showLoadingOverlay ||
-                uiState.audioTracks.mapNotNull { it.language?.lowercase()?.take(2) }.distinct().size < 2,
+            hidden = uiState.showSubtitleOverlay || uiState.error != null || uiState.showLoadingOverlay,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 28.dp, top = 72.dp)
@@ -2153,7 +2158,12 @@ fun PlayerScreen(
             } else {
                 uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
             },
-            addonSubtitles = uiState.addonSubtitles,
+            // Nuvio Sift: the auto-generated dubtitle is offered with the English subtitles.
+            addonSubtitles = if (com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled) {
+                uiState.addonSubtitles + com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.SUBTITLE
+            } else {
+                uiState.addonSubtitles
+            },
             selectedAddonSubtitle = uiState.selectedAddonSubtitle,
             subtitleStyle = uiState.editableSubtitleStyle,
             isEditingHdrStyle = uiState.isEditingHdrSubtitleStyle,

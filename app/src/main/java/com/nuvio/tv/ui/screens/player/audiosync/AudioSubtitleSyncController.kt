@@ -95,6 +95,8 @@ internal class AudioSubtitleSyncController(
         val headers: Map<String, String>,
         /** Name shown to the user. */
         val label: String = "",
+        /** Nuvio Sift: the subtitle's own name (often its file name), for trying likely ones first. */
+        val name: String = "",
     )
 
     // Nuvio Sift: 6 (was 3), so dubtitle scoring has every English subtitle sooner.
@@ -901,7 +903,8 @@ internal class AudioSubtitleSyncController(
             return
         }
         // Names that hint at a dub are downloaded first.
-        english.sortedByDescending { DubtitleScorer.nameBonus(it.label + " " + it.url, null) }
+        // Names that fit the playing file (episode number, release, dub hints) are downloaded first.
+        english.sortedByDescending { DubtitleStatus.nameMatch(it.name + " " + it.url.substringAfterLast('/')) }
             .forEach { if (dubtitleFetched.add(it.url)) fetchReference(it, onReady = null) }
         // Remembered from an earlier play of this episode: shown at once, before any audio is heard.
         if (DubtitleStatus.scores.value.isEmpty()) DubtitleMemory.recall(appContext, contentKey)?.let { remembered ->

@@ -1884,6 +1884,7 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         is PlayerEvent.OnSelectSubtitleTrack -> {
+            com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
             logSwitchTrace(
                 stage = "event-select-subtitle-internal",
                 message = "index=${event.index}"
@@ -1912,6 +1913,7 @@ fun PlayerRuntimeController.onEvent(
             }
         }
         PlayerEvent.OnDisableSubtitles -> {
+            com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
             logSwitchTrace(
                 stage = "event-disable-subtitles",
                 message = "selectedSubtitleIndex=${_uiState.value.selectedSubtitleTrackIndex}"
@@ -1937,7 +1939,10 @@ fun PlayerRuntimeController.onEvent(
                 )
             }
         }
-        is PlayerEvent.OnSelectAddonSubtitle -> {
+        is PlayerEvent.OnSelectAddonSubtitle -> if (event.subtitle.url == com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.URL) {
+            selectAutoDubtitle(event.subtitle)
+        } else {
+            com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
             logSwitchTrace(
                 stage = "event-select-subtitle-addon",
                 message = "addonId=${event.subtitle.id} addonLang=${event.subtitle.lang} addonName=${event.subtitle.addonName}"

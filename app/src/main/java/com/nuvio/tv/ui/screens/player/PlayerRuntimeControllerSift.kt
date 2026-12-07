@@ -23,6 +23,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.update
 
 /**
  * Sift profanity filter, wired into the player.
@@ -100,7 +101,9 @@ private fun PlayerRuntimeController.siftTick() {
     SiftDisplay.censor = true
     siftEngine.setLogger { Log.i(SIFT_LOG_TAG, it) }
     // While the dubtitle search runs, "Listen to everything" waits; swear lines are still heard.
-    val listenAll = style.cleanSwearsListenAll && !com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting
+    // The auto-generated dubtitle needs everything transcribed, search or not.
+    val listenAll = com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active ||
+        (style.cleanSwearsListenAll && !com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting)
     siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, listenAll, SIFT_PAD_MS)
     siftEngine.setNoisySafe(style.siftNoisyWholeLine)
     SiftAudio.schedule = siftEngine.schedule
@@ -111,6 +114,7 @@ private fun PlayerRuntimeController.siftTick() {
         siftEngine.reset()
         siftCueKey = null
         siftStreamUrl = currentStreamUrl
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
         siftHeadStartPending = true
         siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
         Log.i(
@@ -148,7 +152,40 @@ private fun PlayerRuntimeController.siftTick() {
     refreshSiftCues()
     siftEngine.tick(posUs)
     applySiftMute(posUs)
+    if (com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active) {
+        val words = siftEngine.heardBetween(posUs - 8_000_000L, posUs + 3_000_000L)
+            .map { Triple(it.startUs, it.endUs, it.text) }
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.update(words, posUs, siftMatcher::censor)
+    }
     logSiftSummary(posUs)
+}
+
+/**
+ * Nuvio Sift: shows subtitles written from the heard speech instead of a subtitle file. Needs
+ * Sift listening (Remove Profanity and Listen to the audio), which then transcribes everything.
+ */
+internal fun PlayerRuntimeController.selectAutoDubtitle(subtitle: com.nuvio.tv.domain.model.Subtitle) {
+    val style = currentPlayerSettingsForReport.subtitleStyle
+    if (!style.cleanSwears || !style.cleanSwearsListen) {
+        android.widget.Toast.makeText(
+            context,
+            "Auto-generated dubtitles need Remove Profanity and Listen to the audio turned on (Nuvio Sift)",
+            android.widget.Toast.LENGTH_LONG
+        ).show()
+        return
+    }
+    cancelAutomaticSubtitleSync()
+    disableSubtitles()
+    com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = true
+    Log.i(SIFT_LOG_TAG, "auto-generated dubtitle on")
+    _uiState.update {
+        it.copy(
+            selectedAddonSubtitle = subtitle,
+            selectedSubtitleTrackIndex = -1,
+            showSubtitleOverlay = true,
+            showControls = true
+        )
+    }
 }
 
 /**

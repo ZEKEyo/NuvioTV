@@ -38,6 +38,31 @@ internal object DubtitleStatus {
 
     @Volatile var siftListening: Boolean = false
 
+    /** The playing file's name and episode number, to try subtitles made for it first. */
+    @Volatile var sourceName: String? = null
+    @Volatile var episode: Int? = null
+
+    private val NUMBER = Regex("\\d+")
+    private val TOKEN = Regex("[a-z0-9]{3,}")
+
+    /**
+     * How likely a subtitle (by its name) was made for the playing file: its episode number, words
+     * shared with the file name (release group, resolution, show name), and dub hints.
+     */
+    fun nameMatch(subtitleName: String): Int {
+        val name = subtitleName.lowercase()
+        var points = DubtitleScorer.nameBonus(name, sourceName)
+        episode?.let { ep ->
+            if (NUMBER.findAll(name).any { it.value.toIntOrNull() == ep }) points += 4
+        }
+        val source = sourceName?.lowercase()
+        if (source != null) {
+            val sourceTokens = TOKEN.findAll(source).map { it.value }.toSet()
+            points += TOKEN.findAll(name).map { it.value }.toSet().count { it in sourceTokens }.coerceAtMost(5)
+        }
+        return points
+    }
+
     /**
      * Still looking for the dubtitle (the first half-minute or so of a video). Meanwhile Sift's
      * extra work ("Listen to everything", "Double-check mutes") pauses so the search gets the
