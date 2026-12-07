@@ -21,6 +21,13 @@ internal object DubtitleStatus {
     /** Points ahead of every other subtitle that make a match sure before [CONFIDENT_WORDS]. */
     const val CLEAR_LEAD = 35
 
+    /** Scores of subtitle tracks inside the video file are keyed by this plus the track number. */
+    const val EMBEDDED_PREFIX = "embedded:"
+
+    /** The score key of a built-in track, from its player track id (e.g. "3" or "0:3"). */
+    fun embeddedKey(trackId: String?): String? =
+        trackId?.substringAfterLast(':')?.takeIf { it.isNotBlank() }?.let { EMBEDDED_PREFIX + it }
+
     @Volatile var enabled: Boolean = true
     @Volatile var autoSwitch: Boolean = true
 

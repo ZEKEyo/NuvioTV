@@ -193,7 +193,10 @@ internal class AudioSyncFallback private constructor(
             ?.takeIf { (videoId, _) -> videoId == runtime.currentVideoId }
             ?.second
             .orEmpty()
-        return (runtime._uiState.value.addonSubtitles + all).distinctBy { it.url }.map { subtitle ->
+        // Nuvio Sift: subtitles other sources of this title come with (once the sources list was
+        // loaded) are tried for the dubtitle too; the scorer tolerates their different timing.
+        val otherSources = runtime._uiState.value.sourceAllStreams.flatMap { it.subtitles }
+        return (runtime._uiState.value.addonSubtitles + all + otherSources).distinctBy { it.url }.map { subtitle ->
             AudioSubtitleSyncController.ReferenceCandidate(
                 url = subtitle.url,
                 language = subtitle.lang,

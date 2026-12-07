@@ -898,7 +898,7 @@ internal class AudioSubtitleSyncController(
         if (now - lastDubtitleScoreAtMs < DUBTITLE_SCORE_INTERVAL_MS) return
         lastDubtitleScoreAtMs = now
         val english = englishCandidates()
-        if (english.isEmpty()) {
+        if (english.isEmpty() && embeddedEnglishTracks().isEmpty()) {
             DubtitleStatus.publishMeter(null)
             return
         }
@@ -922,7 +922,7 @@ internal class AudioSubtitleSyncController(
         if (heard.isEmpty() && extra.isEmpty()) {
             DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): listening to the audio…")
             val downloaded = english.count { parsedReferences.containsKey(it.url) }
-            DubtitleStatus.publishMeter(DubtitleStatus.Meter(0.05f + 0.2f * downloaded / english.size, "Finding dubtitle…", false))
+            DubtitleStatus.publishMeter(DubtitleStatus.Meter(0.05f + 0.2f * downloaded / english.size.coerceAtLeast(1), "Finding dubtitle…", false))
             return
         }
         val ready = english.count { parsedReferences.containsKey(it.url) || it.url == session?.key }
@@ -969,6 +969,19 @@ internal class AudioSubtitleSyncController(
             val words = ArrayList<DubtitleScorer.Word>()
             dialogue.forEach { (start, end, text) -> DubtitleScorer.cueWords(start, end, text, words) }
             DubtitleScorer.score(heardWords, words, DubtitleStatus.FIRST_LOOK_WORDS)?.let { scores[candidate.url] = it }
+        }
+        // Subtitle tracks inside the video file: their text arrives as the player reads ahead, so
+        // only the heard words within the stretch a track already covers are compared.
+        for ((key, cues, label) in embeddedEnglishTracks()) {
+            val fromMs = cues.first().first - EMBEDDED_MARGIN_MS
+            val toMs = cues.last().second + EMBEDDED_MARGIN_MS
+            val words = ArrayList<DubtitleScorer.Word>()
+            cues.forEach { (start, end, text) -> DubtitleScorer.cueWords(start, end, text, words) }
+            val covered = heardWords.filter { it.ms in fromMs..toMs }
+            DubtitleScorer.score(covered, words, DubtitleStatus.FIRST_LOOK_WORDS)?.let {
+                scores[DubtitleStatus.EMBEDDED_PREFIX + key] = it
+                embeddedLabels[DubtitleStatus.EMBEDDED_PREFIX + key] = label
+            }
         }
         if (sourceKey != source || released) return
         val downloadedShare = english.count { parsedReferences.containsKey(it.url) }.toFloat() / english.size.coerceAtLeast(1)
@@ -1025,7 +1038,34 @@ internal class AudioSubtitleSyncController(
         score.percent + DubtitleScorer.nameBonus(labelOf(url), null)
 
     private fun labelOf(url: String): String =
-        candidates.firstOrNull { it.url == url }?.label?.takeIf { it.isNotBlank() } ?: url.substringAfterLast('/').take(40)
+        if (url.startsWith(DubtitleStatus.EMBEDDED_PREFIX)) {
+            "built-in track " + (embeddedLabels[url]?.takeIf { it.isNotBlank() } ?: url.removePrefix(DubtitleStatus.EMBEDDED_PREFIX))
+        } else {
+            candidates.firstOrNull { it.url == url }?.label?.takeIf { it.isNotBlank() } ?: url.substringAfterLast('/').take(40)
+        }
+
+    private val embeddedLabels = ConcurrentHashMap<String, String?>()
+
+    /**
+     * English (or untagged) text tracks inside the playing file, as (track number, cues, label), from
+     * what the player has read so far (see EmbeddedSubtitleCueStore; ExoPlayer only).
+     */
+    private fun embeddedEnglishTracks(): List<Triple<String, List<Triple<Long, Long, String>>, String?>> =
+        runCatching {
+            com.nuvio.tv.ui.screens.player.autosync.EmbeddedSubtitleCueStore.candidateTracks(sourceKey, "en")
+        }.getOrDefault(emptyList())
+            .filter { track -> track.language.isNullOrBlank() || isEnglish(track.language) }
+            .groupBy { it.key }
+            .mapNotNull { (key, tracks) ->
+                val cues = tracks.flatMap { it.cues }
+                    .filter { it.text.isNotBlank() }
+                    .distinctBy { it.startTimeMs }
+                    .sortedBy { it.startTimeMs }
+                    .map { Triple(it.startTimeMs, it.endTimeMs, it.text) }
+                if (cues.size < EMBEDDED_MIN_CUES) return@mapNotNull null
+                if (tracks.first().language.isNullOrBlank() && !looksEnglish(cues)) return@mapNotNull null
+                Triple(key.substringAfterLast(':'), cues, tracks.first().label)
+            }
 
     private fun maybeUseDubtitle(bestKey: String, best: DubtitleScorer.Score, scores: Map<String, DubtitleScorer.Score>) {
         val current = session ?: return
@@ -1605,6 +1645,8 @@ internal class AudioSubtitleSyncController(
         private const val MAX_REMEMBERED = 200
         private const val MAX_REFERENCES = 4
         private const val DUBTITLE_SCORE_INTERVAL_MS = 2_000L
+        private const val EMBEDDED_MARGIN_MS = 2_000L
+        private const val EMBEDDED_MIN_CUES = 8
         private const val DUBTITLE_SWITCH_MARGIN = 20
 
         /**

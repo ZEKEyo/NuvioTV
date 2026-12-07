@@ -1296,7 +1296,7 @@ private fun SubtitleOptionCard(
     val moveRightKey = if (isRtl) android.view.KeyEvent.KEYCODE_DPAD_LEFT else android.view.KeyEvent.KEYCODE_DPAD_RIGHT
     // Nuvio Sift: match labels update live while the list is open (the order stays put).
     val liveScores by com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.scores.collectAsState()
-    val subtitleUrl = item.addonSubtitle?.url
+    val subtitleUrl = item.scoreKey
     val livePercent = subtitleUrl?.let { liveScores[it]?.percent } ?: item.matchPercent
     val liveBest = if (liveScores.isEmpty()) item.isBestMatch
         else subtitleUrl != null && subtitleUrl == com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.bestDubtitleUrl(liveScores)
@@ -2057,7 +2057,9 @@ private data class SubtitleOptionRailItem(
     val addonSubtitle: Subtitle? = null,
     /** Nuvio Sift: how well this subtitle matches the words heard in the audio (0-100), if scored. */
     val matchPercent: Int? = null,
-    val isBestMatch: Boolean = false
+    val isBestMatch: Boolean = false,
+    /** Key of this option's dubtitle score: the subtitle url, or "embedded:<track>" for built-in ones. */
+    val scoreKey: String? = null
 )
 
 private fun buildSubtitleLanguageRailItems(
@@ -2191,7 +2193,8 @@ private fun buildSubtitleOptionRailItems(
             formatBadge = subtitle.subtitleFormatBadge(),
             addonSubtitle = subtitle,
             matchPercent = percentOf(subtitle),
-            isBestMatch = subtitle.url == bestDubtitleUrl
+            isBestMatch = subtitle.url == bestDubtitleUrl,
+            scoreKey = subtitle.url
         )
     }
 
@@ -2214,9 +2217,16 @@ private fun buildSubtitleOptionRailItems(
                 meta = if (track.isForced) forcedLabel else null,
                 isSelected = "internal:${track.index}" == selectedOptionId,
                 formatBadge = track.subtitleFormatBadge(),
-                internalTrackIndex = track.index
+                internalTrackIndex = track.index,
+                matchPercent = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.embeddedKey(track.trackId)
+                    ?.let { dubtitleScores[it]?.percent },
+                isBestMatch = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.embeddedKey(track.trackId)
+                    ?.let { it == bestDubtitleUrl } == true,
+                scoreKey = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.embeddedKey(track.trackId)
             )
         }
+        // A built-in dubtitle goes first among the built-in tracks.
+        .sortedByDescending { it.isBestMatch }
 
     val addonFetchedItems = matchingAddonSubtitles
         .filter { !it.isStreamProvided }

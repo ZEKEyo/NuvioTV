@@ -50,7 +50,9 @@ internal fun PlayerRuntimeController.autoSyncExtractorsFactory(
     // Nuvio Sift: dubtitles listen to the audio even with AutoSync or Audio sync off.
     val dubtitles = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled
     if (!AutoSyncPreferences.isEnabled(context)) {
-        return if (dubtitles) AudioSyncTaps.wrapExtractors(delegate, url) else delegate
+        // The text-track observer also feeds dubtitle scoring with the file's built-in subtitles.
+        return if (dubtitles) AutoSyncExtractorsFactory(delegate = AudioSyncTaps.wrapExtractors(delegate, url), sourceKey = url)
+        else delegate
     }
     val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value || dubtitles) {
         AudioSyncTaps.wrapExtractors(delegate, url)
