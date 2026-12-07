@@ -34,6 +34,8 @@ public final class SiftEngine {
      * word starts, and more padding here cuts into the next word.
      */
     static final long TAIL_PAD_US = 30_000L;
+    /** Padding on both sides of a word whose edges were snapped onto the gaps between words. */
+    static final long EXACT_PAD_US = 15_000L;
 
     private List<CleanCue> flagged = Collections.emptyList();
     private boolean[] resolved = new boolean[0];
@@ -162,9 +164,10 @@ public final class SiftEngine {
                 last = Math.max(last, w.endUs);
                 lastHeardEndUs = Math.max(lastHeardEndUs, w.endUs);
                 if (matcher.isSwearWord(w.text)) {
-                    schedule.add(w.startUs - padUs, w.endUs + TAIL_PAD_US);
+                    schedule.add(w.startUs - leadPad(w), w.endUs + tailPad(w));
                     heardSwears++;
-                    log("heard swear " + clock(w.startUs) + "-" + clock(w.endUs) + " \"" + matcher.censor(w.text) + "\"");
+                    log("heard swear " + clock(w.startUs) + "-" + clock(w.endUs) + (w.exactEdges ? " (edges snapped)" : "")
+                        + " \"" + matcher.censor(w.text) + "\" in: " + context(words, w));
                 }
             }
             // A flagged line is ready once speech after it has been heard.
@@ -204,7 +207,7 @@ public final class SiftEngine {
         if (listening) {
             List<long[]> spans = WordLocator.locate(c.text, c.startUs, c.endUs, heardList(), matcher);
             if (spans != null && !spans.isEmpty()) {
-                for (long[] s : spans) schedule.add(s[0] - padUs, s[1] + TAIL_PAD_US);
+                for (long[] s : spans) schedule.add(s[0] - leadPad(heard.get(s[0])), s[1] + tailPad(heard.get(s[0])));
                 resolved[i] = true;
                 located++;
                 log("placed " + describe(spans) + " in line " + clock(c.startUs) + " \"" + matcher.censor(c.text) + "\"");
@@ -226,6 +229,22 @@ public final class SiftEngine {
 
     /** The addon pads its estimated swear windows generously; keep a tighter window around the middle. */
     static final long MARKER_HALF_US = 300_000L;
+
+    private long leadPad(HeardWord w) { return w != null && w.exactEdges ? EXACT_PAD_US : padUs; }
+
+    private static long tailPad(HeardWord w) { return w != null && w.exactEdges ? EXACT_PAD_US : TAIL_PAD_US; }
+
+    /** The swear with up to two heard words either side, with times, for the log. */
+    private String context(List<HeardWord> words, HeardWord w) {
+        int i = words.indexOf(w);
+        StringBuilder b = new StringBuilder();
+        for (int k = Math.max(0, i - 2); k <= Math.min(words.size() - 1, i + 2); k++) {
+            HeardWord x = words.get(k);
+            if (b.length() > 0) b.append(' ');
+            b.append(k == i ? matcher.censor(x.text) : x.text).append('@').append(clock(x.startUs));
+        }
+        return b.toString();
+    }
 
     static List<long[]> narrowMarkerSpans(List<long[]> spans) {
         List<long[]> out = new ArrayList<>();
@@ -287,8 +306,8 @@ public final class SiftEngine {
                 if (spans != null && !spans.isEmpty()) {
                     boolean anyAhead = false;
                     for (long[] s : spans) {
-                        schedule.add(s[0] - padUs, s[1] + TAIL_PAD_US);
-                        anyAhead |= s[1] + TAIL_PAD_US > playheadUs;
+                        schedule.add(s[0] - leadPad(heard.get(s[0])), s[1] + tailPad(heard.get(s[0])));
+                        anyAhead |= s[1] + tailPad(heard.get(s[0])) > playheadUs;
                     }
                     located++;
                     log("placed " + describe(spans) + " in shown line \"" + matcher.censor(plain) + "\"");

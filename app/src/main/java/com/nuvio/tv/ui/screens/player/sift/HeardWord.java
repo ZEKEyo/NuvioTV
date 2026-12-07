@@ -5,11 +5,18 @@ public final class HeardWord {
     public final long startUs;
     public final long endUs;
     public final String text;
+    /** Edges were snapped onto the quiet gaps around the word, so little padding is needed. */
+    public final boolean exactEdges;
 
     public HeardWord(long startUs, long endUs, String text) {
+        this(startUs, endUs, text, false);
+    }
+
+    public HeardWord(long startUs, long endUs, String text, boolean exactEdges) {
         this.startUs = startUs;
         this.endUs = endUs;
         this.text = text;
+        this.exactEdges = exactEdges;
     }
 
     @Override

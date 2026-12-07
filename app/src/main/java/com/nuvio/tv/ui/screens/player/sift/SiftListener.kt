@@ -263,7 +263,17 @@ internal class SiftListener(
             val beforeNext = nextStart?.let { it - NEXT_WORD_GUARD_US } ?: segEndUs
             val typical = start + TYPICAL_WORD_BASE_US + text.count(Char::isLetter) * TYPICAL_WORD_PER_LETTER_US
             val end = minOf(beforeNext, typical, start + MAX_WORD_US, segEndUs).coerceAtLeast(start + 80_000L)
-            HeardWord(start, end, text)
+            if (engine.matcher().isSwearWord(text)) {
+                // Swears only: move the edges onto the quiet gaps between words in the audio itself.
+                val prevEnd = words.getOrNull(index - 1)?.let { segment.startUs + (it.first * 1_000_000.0).toLong() + 80_000L }
+                val snapped = EdgeSnapper.snap(
+                    segment.samples, SileroVad.SAMPLE_RATE, segment.startUs, start, end,
+                    prevEnd ?: Long.MIN_VALUE, nextStart ?: Long.MAX_VALUE,
+                )
+                HeardWord(snapped[0], snapped[1], text, snapped[2] == 1L)
+            } else {
+                HeardWord(start, end, text)
+            }
         }
     }
 
