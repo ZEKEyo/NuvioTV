@@ -4,7 +4,7 @@ require('./profanity.js');
 require('./subs.js');
 const { PF, SUBS } = globalThis;
 
-const MARK = '\u2060';
+const MARK = '⁠';
 
 function fmt(t) {
   t = Math.max(0, t);
