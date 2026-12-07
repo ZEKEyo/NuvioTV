@@ -247,6 +247,7 @@ internal class SiftListener(
                     emptyList()
                 }
                 segmentsHeard++
+                engine.onBursts(SpeechBursts.find(segment.samples, SileroVad.SAMPLE_RATE, segment.startUs))
                 engine.onHeard(toHeardWords(segment, words))
             }
         } finally {

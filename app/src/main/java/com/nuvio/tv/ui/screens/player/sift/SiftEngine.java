@@ -45,6 +45,8 @@ public final class SiftEngine {
     private volatile long lastPlayheadUs = Long.MIN_VALUE;
     private boolean cuesKnown = false;
     private final TreeMap<Long, HeardWord> heard = new TreeMap<>();
+    /** Bursts of speech sound (about one per word) in the audio transcribed so far. */
+    private final TreeMap<Long, Long> bursts = new TreeMap<>();
 
     private int located, fallbacks, heardSwears;
     private volatile long lastHeardEndUs = Long.MIN_VALUE;
@@ -210,6 +212,13 @@ public final class SiftEngine {
         }
     }
 
+    /** Bursts of speech sound in a transcribed segment (see {@link SpeechBursts}). */
+    public void onBursts(List<long[]> found) {
+        synchronized (lock) {
+            for (long[] b : found) bursts.put(b[0], b[1]);
+        }
+    }
+
     /** Called often with the playhead: lines about to start get decided, using a fallback if needed. */
     public void tick(long playheadUs) {
         synchronized (lock) {
@@ -222,6 +231,8 @@ public final class SiftEngine {
             }
             Long cut = heard.lowerKey(playheadUs - KEEP_HEARD_US);
             if (cut != null) heard.headMap(cut, true).clear();
+            Long bcut = bursts.lowerKey(playheadUs - KEEP_HEARD_US);
+            if (bcut != null) bursts.headMap(bcut, true).clear();
         }
     }
 
@@ -263,13 +274,81 @@ public final class SiftEngine {
             : lastHeardEndUs == Long.MIN_VALUE ? "nothing transcribed yet"
             : lastHeardEndUs < c.endUs ? "speech not transcribed yet (behind by " + (c.endUs - lastHeardEndUs) / 1000 + " ms)"
             : "could not align line with heard words";
-        List<long[]> spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans) : estimateSpans(c.text, c.startUs, c.endUs, matcher);
+        List<long[]> spans = listening ? burstSpans(c) : null;
+        String how = "from speech bursts";
+        if (spans == null) {
+            spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans)
+                : estimateSpans(c.text, c.startUs, c.endUs, matcher);
+            how = "from text position";
+        }
         schedule.set(lineKey(i), spans);
         // Listening: keep trying to place it exactly until it plays. Not listening: final.
         if (listening) guessed[i] = true; else resolved[i] = true;
         fallbacks++;
-        log("fallback " + describe(spans) + " for line " + clock(c.startUs) + "-" + clock(c.endUs) + " (" + reason + ") \""
-            + matcher.censor(c.text) + "\"");
+        log("fallback " + describe(spans) + " " + how + " for line " + clock(c.startUs) + "-" + clock(c.endUs) + " (" + reason + ") \""
+            + matcher.censor(c.text) + "\"; heard: " + heardIn(c.startUs - 500_000L, c.endUs + 500_000L));
+    }
+
+    /**
+     * The recogniser couldn't place the swear: place it on the burst of sound at its position in the
+     * line. With one burst per word that is exact; otherwise the swear's share of the line's text is
+     * mapped onto the line's speech time (pauses left out). Null when no speech was found there.
+     */
+    private List<long[]> burstSpans(CleanCue c) {
+        List<long[]> in = new ArrayList<>();
+        for (Map.Entry<Long, Long> e : bursts.subMap(c.startUs - 300_000L, true, c.endUs + 300_000L, true).entrySet()) {
+            in.add(new long[]{e.getKey(), e.getValue()});
+        }
+        if (in.isEmpty()) return null;
+        String plain = CleanCue.stripTags(c.text).replace(String.valueOf(ProfanityMatcher.MUTE_MARK), "");
+        List<WordLocator.Token> tokens = WordLocator.tokenize(plain, matcher);
+        if (tokens.isEmpty()) return null;
+        List<long[]> out = new ArrayList<>();
+        if (in.size() == tokens.size()) {
+            for (int k = 0; k < tokens.size(); k++) {
+                if (tokens.get(k).swear) out.add(new long[]{in.get(k)[0] - EXACT_PAD_US, in.get(k)[1] + EXACT_PAD_US});
+            }
+            return out.isEmpty() ? null : out;
+        }
+        long speech = 0;
+        for (long[] b : in) speech += b[1] - b[0];
+        int letters = 0;
+        for (WordLocator.Token t : tokens) letters += Math.max(1, t.norm.length());
+        int before = 0;
+        for (WordLocator.Token t : tokens) {
+            int len = Math.max(1, t.norm.length());
+            if (t.swear) {
+                long from = speechTimeAt(in, speech * before / letters);
+                long to = speechTimeAt(in, speech * (before + len) / letters);
+                long mid = (from + to) / 2;
+                long half = Math.max(BURST_GUESS_HALF_US, (to - from) / 2 + 60_000L);
+                out.add(new long[]{mid - half, mid + half});
+            }
+            before += len;
+        }
+        return out.isEmpty() ? null : out;
+    }
+
+    static final long BURST_GUESS_HALF_US = 280_000L;
+
+    /** Media time at a given amount of speech into the bursts (pauses skipped). */
+    private static long speechTimeAt(List<long[]> bursts, long offsetUs) {
+        long left = offsetUs;
+        for (long[] b : bursts) {
+            long d = b[1] - b[0];
+            if (left <= d) return b[0] + left;
+            left -= d;
+        }
+        return bursts.get(bursts.size() - 1)[1];
+    }
+
+    private String heardIn(long fromUs, long toUs) {
+        StringBuilder b = new StringBuilder();
+        for (HeardWord w : heard.subMap(fromUs, true, toUs, true).values()) {
+            if (b.length() > 0) b.append(' ');
+            b.append(matcher.censor(w.text)).append('@').append(clock(w.startUs));
+        }
+        return b.length() == 0 ? "nothing" : b.toString();
     }
 
     private String lineKey(int i) {
@@ -394,6 +473,7 @@ public final class SiftEngine {
     public void reset() {
         synchronized (lock) {
             heard.clear();
+            bursts.clear();
             schedule.clear();
             flagged = Collections.emptyList();
             resolved = new boolean[0];
