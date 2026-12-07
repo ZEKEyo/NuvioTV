@@ -46,9 +46,13 @@ internal fun PlayerRuntimeController.autoSyncExtractorsFactory(
     headers: Map<String, String>,
 ): ExtractorsFactory {
     AutoSyncPreferences.ensureLoaded(context)
-    if (!AutoSyncPreferences.isEnabled(context)) return delegate
     AudioSyncFallback.initialize(context)
-    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value) {
+    // Nuvio Sift: dubtitles listen to the audio even with AutoSync or Audio sync off.
+    val dubtitles = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled
+    if (!AutoSyncPreferences.isEnabled(context)) {
+        return if (dubtitles) AudioSyncTaps.wrapExtractors(delegate, url) else delegate
+    }
+    val audioDelegate = if (AudioSyncSettings.fallbackEnabled.value || dubtitles) {
         AudioSyncTaps.wrapExtractors(delegate, url)
     } else {
         delegate
@@ -86,7 +90,10 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
     candidateScope: AutoSyncCandidateScope = AutoSyncCandidateScope.STARTUP_SEARCH,
 ) {
     AutoSyncPreferences.ensureLoaded(context)
-    if (!AutoSyncPreferences.isEnabled(context)) return
+    if (!AutoSyncPreferences.isEnabled(context)) {
+        listenForDubtitlesOnly(selectedSubtitle)
+        return
+    }
     if (selectedSubtitle.lang.isBlank()) return
     if (!currentStreamUrl.startsWith("http://", ignoreCase = true) &&
         !currentStreamUrl.startsWith("https://", ignoreCase = true)
@@ -110,10 +117,12 @@ internal fun PlayerRuntimeController.maybeRunAutomaticSubtitleSync(
     // ASS/SSA stays on libass's own path so its styling is kept; the result is applied there.
     if (useLibass && isLibassAddonSubtitle(selectedSubtitle)) {
         runLibassAutomaticSubtitleSync(selectedSubtitle, candidateScope)
+        listenForDubtitlesOnly(selectedSubtitle)
         return
     }
 
     if (!canAttachAddonSubtitleViaSidecar(selectedSubtitle)) {
+        listenForDubtitlesOnly(selectedSubtitle)
         return
     }
 
@@ -754,3 +763,15 @@ private fun AutoSyncAnalysisOutcome?.failureState(): AutoSyncState =
         null,
         -> AutoSyncState.FAILED
     }
+
+
+/**
+ * Nuvio Sift: AutoSync won't run for [subtitle] (off, or a subtitle it can't follow), so the audio
+ * is listened to for dubtitles alone. Needs the speech model; does nothing with dubtitles off.
+ */
+internal fun PlayerRuntimeController.listenForDubtitlesOnly(subtitle: Subtitle) {
+    if (!com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled) return
+    val fallback = AudioSyncFallback.of(this) ?: return
+    fallback.stop()
+    fallback.listenForDubtitles(subtitle.url)
+}

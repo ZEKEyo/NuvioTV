@@ -49,7 +49,35 @@ async function fetchJson(url) {
   return r.json();
 }
 
+// OpenSubtitles knows titles by IMDb id only, so anime ids (kitsu:ID:EP) are mapped to the IMDb
+// series and its season/episode through the Kitsu addon's metadata.
+const KITSU_META = 'https://anime-kitsu.strem.fun/meta/series';
+const kitsuCache = new Map();
+async function kitsuToImdb(id) {
+  const [, show, ep] = id.split(':');
+  if (!show) return null;
+  let meta = kitsuCache.get(show);
+  if (!meta) {
+    meta = (await fetchJson(`${KITSU_META}/kitsu:${show}.json`)).meta || {};
+    kitsuCache.set(show, meta);
+  }
+  const videos = meta.videos || [];
+  const video = ep ? videos.find((v) => v.id === `kitsu:${show}:${ep}`) : videos[0];
+  const imdb = (video && video.imdb_id) || meta.imdb_id;
+  if (!imdb) return null;
+  if (!ep) return { type: 'movie', id: imdb };
+  const season = video && video.imdbSeason != null ? video.imdbSeason : 1;
+  const episode = video && video.imdbEpisode != null ? video.imdbEpisode : Number(ep);
+  return { type: 'series', id: `${imdb}:${season}:${episode}` };
+}
+
 async function subtitles(cfg, base, type, id, extra) {
+  if (id.startsWith('kitsu:')) {
+    try {
+      const mapped = await kitsuToImdb(id);
+      if (mapped) { type = mapped.type; id = mapped.id; }
+    } catch (e) { console.warn('kitsu mapping failed: ' + e.message); }
+  }
   const upstreamUrl = `${UPSTREAM}/subtitles/${type}/${encodeURIComponent(id)}${extra ? '/' + extra : ''}.json`;
   let list = [];
   try { list = (await fetchJson(upstreamUrl)).subtitles || []; } catch (e) { console.warn(e.message); }

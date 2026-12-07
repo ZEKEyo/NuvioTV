@@ -36,6 +36,9 @@ import com.nuvio.tv.ui.screens.player.playingSubtitleEpisode
 import com.nuvio.tv.ui.screens.player.rememberAddonSubtitleSelection
 import com.nuvio.tv.ui.screens.player.setSubtitleDelayMs
 import com.nuvio.tv.ui.screens.player.audiosync.asr.AsrModel
+import com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus
+import com.nuvio.tv.ui.screens.player.selectAddonSubtitle
+import com.nuvio.tv.ui.screens.player.runSelectedAutomaticSubtitleSync
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -97,6 +100,11 @@ internal class AudioSyncFallback private constructor(
 
     private val target = AtomicReference<Target?>(null)
     private var armed = false
+
+    /** Nuvio Sift: listening only to find dubtitles, with Audio sync itself off or done. */
+    private var dubtitleOnly = false
+    private var dubtitleJob: Job? = null
+    private var dubtitleSessionUrl: String? = null
     private var appliedModel: SubtitleSyncModel? = null
     private var ticker: Job? = null
     private var takeOverJob: Job? = null
@@ -120,7 +128,7 @@ internal class AudioSyncFallback private constructor(
         controller.listensBeforeSession = false
         controller.spotOnly = isMpv
         if (isMpv) controller.spotOnlyAudioLanguage = mpvAudioLanguage()
-        controller.enabled = AudioSyncSettings.fallbackEnabled.value
+        controller.enabled = AudioSyncSettings.fallbackEnabled.value || DubtitleStatus.enabled
         controller.samplingMode = AudioSyncSettings.samplingMode.value
         controller.onSourceChanged(sourceUrl)
         controller.setSpotSource(
@@ -139,7 +147,8 @@ internal class AudioSyncFallback private constructor(
         settingsJob = scope.launch {
             combine(AudioSyncSettings.fallbackEnabled, AutoSyncPreferences.enabled) { audio, auto -> audio && auto }
                 .collect { enabled ->
-                    if (!enabled) {
+                    // Dubtitles keep listening with Audio sync off; the subtitle keeps its own timing.
+                    if (!enabled && !DubtitleStatus.enabled) {
                         stop()
                         controller.enabled = false
                     }
@@ -150,7 +159,7 @@ internal class AudioSyncFallback private constructor(
     /** AutoSync started analysing a subtitle: listen meanwhile, so a takeover starts with audio. */
     fun arm() {
         stop()
-        if (!AudioSyncSettings.fallbackEnabled.value) return
+        if (!AudioSyncSettings.fallbackEnabled.value && !DubtitleStatus.enabled) return
         controller.enabled = true
         controller.samplingMode = AudioSyncSettings.samplingMode.value
         controller.listensBeforeSession = true
@@ -195,7 +204,67 @@ internal class AudioSyncFallback private constructor(
     /** AutoSync applied its own result: nothing is left for the audio to do. */
     fun disarm() {
         stop()
+        // Nuvio Sift: AutoSync is done with the subtitle, but dubtitles keep listening.
+        listenForDubtitles()
     }
+
+    /**
+     * Nuvio Sift: listens to the audio with the shown subtitle as the session, so every English
+     * subtitle can be scored against the dub (see AudioSubtitleSyncController). Audio sync's own
+     * retiming is only applied when Audio sync is on, or to a near-perfect dubtitle.
+     */
+    fun listenForDubtitles(url: String? = runtime._uiState.value.selectedAddonSubtitle?.url) {
+        if (!DubtitleStatus.enabled || url == null || target.get() != null) return
+        controller.enabled = true
+        controller.samplingMode = AudioSyncSettings.samplingMode.value
+        controller.prepareRecognizer()
+        if (!armed) {
+            armed = true
+            val type = runtime.contentType
+            val videoId = runtime.videoId
+            if (!type.isNullOrBlank() && !videoId.isNullOrBlank()) controller.setContent(type, videoId, runtime.playingSubtitleEpisode())
+        }
+        if (candidatesJob?.isActive != true) {
+            candidatesJob = scope.launch {
+                runtime._uiState.map { it.addonSubtitles }.distinctUntilChanged().collect {
+                    controller.setReferenceSubtitles(referenceCandidates())
+                }
+            }
+        }
+        dubtitleJob?.cancel()
+        dubtitleJob = scope.launch {
+            var waitedMs = 0L
+            if (!isMpv) {
+                while (runtime.activeSidecarSubtitleKey == url && runtime.sidecarTimedCues.isEmpty() && waitedMs < CUES_WAIT_MS) {
+                    delay(CUES_POLL_MS)
+                    waitedMs += CUES_POLL_MS
+                }
+            }
+            val subtitle = runtime._uiState.value.selectedAddonSubtitle?.takeIf { it.url == url } ?: return@launch
+            val generation = if (isMpv) null else runtime.currentSidecarGenerationFor(url)
+            val shown = runtime.sidecarTimedCues
+            val cues = if (generation != null && shown.isNotEmpty()) shown else downloadCues(url, subtitle.headers.orEmpty())
+            if (cues.isEmpty() || runtime._uiState.value.selectedAddonSubtitle?.url != url || target.get() != null) return@launch
+            dubtitleOnly = true
+            when {
+                generation != null -> target.set(Target(url, cues, generation))
+                isMpv && isMpvShowing(url) -> target.set(Target(url, cues, generation = 0L))
+            }
+            appliedModel = null
+            lockConfirmed = false
+            unmatchedPlayedMs = 0L
+            unmatchedReported = true // no "still searching" report: this isn't a sync run
+            startTicker()
+            SyncLog.i("dubtitles: listening to the audio with $url")
+            android.util.Log.i("Sift", "dubtitles: listening to the audio (${if (target.get() != null) "following the shown subtitle" else "scoring only"})")
+            dubtitleSessionUrl = url
+            controller.startSession(url, cues)
+        }
+    }
+
+    /** Audio sync's retiming applies when it is on, or to a subtitle that matches the dub. */
+    private fun mayApply(current: Target): Boolean =
+        !dubtitleOnly || (DubtitleStatus.scores.value[current.url]?.percent ?: 0) >= DubtitleStatus.AUTO_SWITCH_PERCENT
 
     /**
      * AutoSync kept [url]'s original timing, shown by the sidecar: sync it to the audio instead.
@@ -291,6 +360,10 @@ internal class AudioSyncFallback private constructor(
     fun stop() {
         takeOverJob?.cancel()
         takeOverJob = null
+        dubtitleJob?.cancel()
+        dubtitleJob = null
+        val wasDubtitleOnly = dubtitleOnly
+        dubtitleOnly = false
         AutoSyncSyncedSubtitle.end(statusRun)
         statusRun = null
         candidatesJob?.cancel()
@@ -298,6 +371,8 @@ internal class AudioSyncFallback private constructor(
         ticker?.cancel()
         ticker = null
         target.getAndSet(null)?.let { previous ->
+            // Only listened for dubtitles and changed nothing: leave the subtitle and its chip alone.
+            if (wasDubtitleOnly && appliedModel == null) return@let
             AutoSyncSyncedSubtitle.clear()
             if (isMpv) {
                 showOriginalOnMpv(previous)
@@ -341,9 +416,14 @@ internal class AudioSyncFallback private constructor(
                 val durationMs = runtime.currentPlaybackDurationMs().takeIf { it > 0L && it != C.TIME_UNSET } ?: 0L
                 controller.onPlaybackPosition(runtime.currentPlaybackPositionMs() ?: 0L, durationMs)
                 val model = controller.currentModel()
-                if (current != null && model !== appliedModel) {
+                if (current != null && model !== appliedModel && mayApply(current)) {
                     appliedModel = model
                     apply(current, model)
+                }
+                // Dubtitles with no shown subtitle to follow: start over when another one is picked.
+                if (current == null && dubtitleOnly && dubtitleJob?.isActive != true) {
+                    val picked = runtime._uiState.value.selectedAddonSubtitle?.url
+                    if (picked != null && picked != dubtitleSessionUrl) listenForDubtitles(picked)
                 }
                 val status = pendingStatus
                 pendingStatus = null
@@ -468,8 +548,16 @@ internal class AudioSyncFallback private constructor(
     /** Automatic switch to another subtitle that fits the audio, as AutoSync replaces a subtitle. */
     private fun replaceSubtitle(url: String) {
         scope.launch {
-            val current = target.get() ?: return@launch
             val subtitle = runtime._uiState.value.addonSubtitles.firstOrNull { it.url == url } ?: return@launch
+            val current = target.get() ?: run {
+                // Dubtitles found a better subtitle while none is followed (libass, say): select it
+                // as the user would; its session then adopts the mapping the switch was decided with.
+                if (dubtitleOnly) {
+                    runtime.selectAddonSubtitle(subtitle)
+                    runtime.runSelectedAutomaticSubtitleSync(subtitle)
+                }
+                return@launch
+            }
             val cues = downloadCues(url, subtitle.headers.orEmpty())
             if (cues.isEmpty() || target.get() !== current) return@launch
             if (isMpv) {
@@ -551,7 +639,7 @@ internal class AudioSyncFallback private constructor(
          */
         fun of(runtime: PlayerRuntimeController): AudioSyncFallback? = synchronized(fallbacks) {
             initialize(runtime.context)
-            if (!AudioSyncSettings.fallbackEnabled.value) return null
+            if (!AudioSyncSettings.fallbackEnabled.value && !DubtitleStatus.enabled) return null
             val mpvView = if (runtime.isUsingMpvEngine()) runtime.mpvView else null
             val exoPlayer = if (mpvView == null) runtime._exoPlayer else null
             val engine: Any = mpvView ?: exoPlayer ?: return null
