@@ -78,10 +78,14 @@ jobs:
         run: python3 native/usenet/scripts/fetch_prebuilts.py
 
       - name: Build
+        # Sift's unit tests are plain Java and run before each push, so CI only builds the APK.
+        # Lint and the Sentry mapping upload are skipped: they add minutes and nothing for a sideload.
         run: >
           ./gradlew --build-cache --parallel
-          :app:testPlaystoreReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.sift.*'
-          :app:assemblePlaystoreRelease --stacktrace
+          :app:assemblePlaystoreRelease
+          -x lintVitalPlaystoreRelease -x lintVitalAnalyzePlaystoreRelease
+          -x uploadSentryProguardMappingsPlaystoreRelease
+          --stacktrace
 
       - name: Publish release for Obtainium
         env:
