@@ -895,7 +895,7 @@ internal class AudioSubtitleSyncController(
                 try {
                     scoreDubtitles(heard, english, source)
                 } catch (error: Throwable) {
-                    SyncLog.w("dubtitles: scoring failed: ${error.message}")
+                    dubLog("dubtitles: scoring failed: ${error.message}")
                 } finally {
                     dubtitleScoring.set(false)
                 }
@@ -925,7 +925,7 @@ internal class AudioSubtitleSyncController(
         if (sourceKey != source || released || scores.isEmpty()) return
         DubtitleStatus.publish(scores)
         val ranked = scores.entries.sortedByDescending { rank(it.key, it.value) }
-        SyncLog.i(
+        dubLog(
             "dubtitles: ${ranked.first().value.heardWords} words heard; " +
                 ranked.take(5).joinToString { "${labelOf(it.key)}=${it.value}" }
         )
@@ -956,7 +956,7 @@ internal class AudioSubtitleSyncController(
         if (best.percent - currentPercent < DUBTITLE_SWITCH_MARGIN) return
         dubtitleSwitchDone = true
         dubtitleNotified = bestKey
-        SyncLog.i("dubtitles: SWITCHING ${current.key} ($currentPercent%) -> $bestKey ($best)")
+        dubLog("dubtitles: SWITCHING ${current.key} ($currentPercent%) -> $bestKey ($best)")
         switchedAway += current.key
         stopPool()
         val mapping = SubtitleSyncModel(listOf(SubtitleSyncSegment(0L, 1.0, best.offsetMs.toDouble())))
@@ -964,6 +964,12 @@ internal class AudioSubtitleSyncController(
         handover = Handover(bestKey, mapping, "dubtitle", "Switched to dubtitle")
         toast("Switched to dubtitle: matches ${best.percent}% (Nuvio Sift)")
         requestSwitch(bestKey)
+    }
+
+    /** Release builds keep Nuvio's sync log quiet, so dubtitle lines also go to the Sift log tag. */
+    private fun dubLog(message: String) {
+        SyncLog.i(message)
+        android.util.Log.i("Sift", message)
     }
 
     private fun toast(text: String) {
