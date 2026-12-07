@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 /**
  * DTS-HD (MA / HRA) frames start with a regular lossy DTS core frame, followed by the HD extension

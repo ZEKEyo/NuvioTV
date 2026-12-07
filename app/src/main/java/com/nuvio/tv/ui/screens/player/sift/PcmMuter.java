@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;

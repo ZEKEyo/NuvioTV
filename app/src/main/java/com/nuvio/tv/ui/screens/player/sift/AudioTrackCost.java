@@ -1,7 +1,7 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 /**
- * How expensive an audio track is to decode in software, for picking the track Clean Stream listens
+ * How expensive an audio track is to decode in software, for picking the track Sift listens
  * to. Speech recognition needs none of the quality of lossless or object audio, so a lighter track
  * of the same language and timeline is preferred (the player keeps playing the one the user chose).
  */

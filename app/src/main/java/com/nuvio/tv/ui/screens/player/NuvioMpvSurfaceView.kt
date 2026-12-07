@@ -328,7 +328,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         return !vid.isNullOrBlank() && !vid.equals("no", ignoreCase = true)
     }
 
-    /** Clean Stream: mutes audio while a profanity cue is on screen (independent of volume/amplification). */
+    /** Sift: mutes audio while a profanity cue is on screen (independent of volume/amplification). */
     fun setProfanityMute(muted: Boolean) {
         if (!initialized) return
         mpv.setPropertyBoolean("mute", muted)

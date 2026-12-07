@@ -1,4 +1,4 @@
-// Clean Stream – Stremio/Nuvio subtitles addon. Zero dependencies; Node 18+.
+// Sift – Stremio/Nuvio subtitles addon. Zero dependencies; Node 18+.
 const { cleanSubtitles } = require('./clean.js');
 const { configurePage } = require('./configure.js');
 
@@ -29,11 +29,11 @@ function readCfg(seg) {
 function manifest(cfg) {
   const levels = Object.entries(cfg.levels).filter(([, v]) => v).map(([k]) => k).join(', ');
   return {
-    id: 'community.cleanstream.profanity',
+    id: 'community.sift.profanity',
     version: VERSION,
-    name: 'Clean Stream',
+    name: 'Sift',
     description: `Profanity-filtered subtitles (${cfg.langs.join(', ')} · ${levels || 'nothing'}). ` +
-      'With the Clean Stream Nuvio player patch, swear words are muted too.',
+      'With the Nuvio Sift TV app, swear words are muted too.',
     logo: 'https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f507.png',
     resources: ['subtitles'],
     types: ['movie', 'series', 'anime', 'other'],
@@ -44,7 +44,7 @@ function manifest(cfg) {
 }
 
 async function fetchJson(url) {
-  const r = await fetch(url, { headers: { 'user-agent': 'CleanStream/' + VERSION } });
+  const r = await fetch(url, { headers: { 'user-agent': 'Sift/' + VERSION } });
   if (!r.ok) throw new Error(`${url} -> ${r.status}`);
   return r.json();
 }
@@ -58,9 +58,9 @@ async function subtitles(cfg, base, type, id, extra) {
     const picks = list.filter((s) => s.lang === lang && s.url).slice(0, Math.max(1, cfg.perLang));
     picks.forEach((s, i) => {
       const src = b64e(s.url);
-      out.push({ id: `cleanstream-${lang}-${i + 1}`, url: `${base}/file/${src}/clean.srt`, lang, label: `Clean Stream ${i + 1}` });
+      out.push({ id: `sift-${lang}-${i + 1}`, url: `${base}/file/${src}/clean.srt`, lang, label: `Sift ${i + 1}` });
       if (cfg.muteOnly && i === 0) {
-        out.push({ id: `cleanstream-${lang}-mute`, url: `${base}/file/${src}/mute.srt`, lang, label: 'Clean Stream – mute only (no text)' });
+        out.push({ id: `sift-${lang}-mute`, url: `${base}/file/${src}/mute.srt`, lang, label: 'Sift – mute only (no text)' });
       }
     });
   }
@@ -71,7 +71,7 @@ async function cleanFile(cfg, srcB64, variant) {
   const url = b64d(srcB64);
   const host = new URL(url).hostname;
   if (!ALLOWED_SUB_HOSTS.some((re) => re.test(host))) throw Object.assign(new Error('host not allowed'), { status: 400 });
-  const r = await fetch(url, { headers: { 'user-agent': 'CleanStream/' + VERSION } });
+  const r = await fetch(url, { headers: { 'user-agent': 'Sift/' + VERSION } });
   if (!r.ok) throw Object.assign(new Error('upstream ' + r.status), { status: 502 });
   const buf = Buffer.from(await r.arrayBuffer());
   let text = new TextDecoder('utf-8').decode(buf);

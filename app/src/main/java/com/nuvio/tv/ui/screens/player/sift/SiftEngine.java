@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Clean Stream decision logic, free of Android so it can be tested on its own.
+ * Sift decision logic, free of Android so it can be tested on its own.
  *
  * Inputs: the selected subtitle's lines when they are known ahead (addon subtitles), words heard
  * by the speech recogniser ahead of playback, the playhead, and the line currently on screen.
@@ -21,7 +21,7 @@ import java.util.TreeMap;
  *  - listening, everything: all speech is transcribed and every heard swear is muted, even ones
  *    the subtitles leave out; lines are still used to place swears the recogniser mishears.
  */
-public final class CleanStreamEngine {
+public final class SiftEngine {
     public final MuteSchedule schedule = new MuteSchedule();
 
     private final Object lock = new Object();
@@ -38,7 +38,7 @@ public final class CleanStreamEngine {
     private int located, fallbacks, heardSwears;
     private volatile long lastHeardEndUs = Long.MIN_VALUE;
 
-    /** Receives one line per decision, for diagnostics (adb logcat -s CleanStream). */
+    /** Receives one line per decision, for diagnostics (adb logcat -s Sift). */
     public interface Logger {
         void log(String line);
     }

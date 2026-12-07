@@ -92,7 +92,7 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setSubtitleStripSdh(!style.stripSdh) } },
         enabled = enabled
     )
-    // Clean Stream profanity filter
+    // Sift profanity filter
     SettingsToggleRow(
         title = "Clean swears",
         subtitle = "Censors swear words in any subtitle, built-in or addon, and mutes them in the audio.",

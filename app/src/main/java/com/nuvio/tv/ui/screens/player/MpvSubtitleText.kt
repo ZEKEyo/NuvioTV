@@ -15,7 +15,7 @@ private val assStyleTag = Regex("""\\(?:([ibu])(\d*)(?![a-z])|(1?c)(?:&H([0-9A-F
 
 internal fun parseMpvSubtitleText(text: String): StyledSubtitleCues =
     styledSubtitleCues(
-        CleanStreamDisplay.censorText(text).split('\n').map(String::trim).filter { line -> line.any { it != CLEAN_STREAM_MUTE_MARK && !it.isWhitespace() } }.map { event ->
+        SiftDisplay.censorText(text).split('\n').map(String::trim).filter { line -> line.any { it != SIFT_MUTE_MARK && !it.isWhitespace() } }.map { event ->
             val alignment = assOverrideBlock.findAll(event)
                 .flatMap { block -> assAlignment.findAll(block.value) }
                 .lastOrNull()

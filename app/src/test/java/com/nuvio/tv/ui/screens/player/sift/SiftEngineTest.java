@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import static org.junit.Assert.assertTrue;
 
@@ -9,8 +9,8 @@ import java.util.Arrays;
 import java.util.List;
 import org.junit.Test;
 
-/** Clean Stream decision logic: matching, subtitle parsing, word placement, scheduling, PCM muting. */
-public class CleanStreamEngineTest {
+/** Sift decision logic: matching, subtitle parsing, word placement, scheduling, PCM muting. */
+public class SiftEngineTest {
     static void check(String name, boolean ok, Object detail) {
         assertTrue(name + " -> " + detail, ok);
     }
@@ -56,7 +56,7 @@ public class CleanStreamEngineTest {
         check("swear-only line unheard -> null", WordLocator.locate("Shit!", ms(10), ms(11), Arrays.asList(w("oh",10.2,10.5)), m) == null, "");
 
         // Engine, guided mode with known cues
-        CleanStreamEngine e = new CleanStreamEngine();
+        SiftEngine e = new SiftEngine();
         e.setOptions(m, true, false, 100);
         e.setCues(Arrays.asList(new CleanCue(ms(1.0), ms(8.2), line), new CleanCue(ms(20), ms(22), "Nice weather today."), new CleanCue(ms(30), ms(32), "Holy shit.")));
         check("guided: wants speech near swear line", e.wantsSpeech(ms(6), ms(9)), "");
@@ -68,14 +68,14 @@ public class CleanStreamEngineTest {
         check("guided: unheard line falls back to whole line", e.schedule.isMuted(ms(31)), e.stats());
 
         // Listening off: addon marker spans used
-        CleanStreamEngine off = new CleanStreamEngine();
+        SiftEngine off = new SiftEngine();
         off.setOptions(m, false, false, 100);
         off.setCues(cues);
         off.tick(ms(0.8));
         check("listening off: marker span muted, rest of line not", off.schedule.isMuted(ms(2.0)) && !off.schedule.isMuted(ms(1.2)) && !off.schedule.isMuted(ms(3.5)), off.stats());
 
         // Built-in subtitles (cues unknown): line shown, words already heard ahead
-        CleanStreamEngine b = new CleanStreamEngine();
+        SiftEngine b = new SiftEngine();
         b.setOptions(m, true, false, 100);
         b.setCues(null);
         check("built-in: transcribes everything", b.wantsSpeech(ms(0), ms(5)), "");
@@ -83,11 +83,11 @@ public class CleanStreamEngineTest {
         check("heard swear muted directly in full listening", !b.schedule.isMuted(ms(7.2)) , "ducking not swear");
         boolean lineMute = b.onVisibleLine(line, ms(1.0));
         check("built-in: located ahead, no line mute", !lineMute && b.schedule.isMuted(ms(7.2)) && !b.schedule.isMuted(ms(4)), b.stats());
-        check("built-in: unplaceable line -> line mute", new CleanStreamEngine().onVisibleLine("Shit!", ms(50)), "");
+        check("built-in: unplaceable line -> line mute", new SiftEngine().onVisibleLine("Shit!", ms(50)), "");
         check("built-in: clean line no mute", !b.onVisibleLine("Hello there", ms(60)), "");
 
         // Listen-to-everything: swear not in subtitles at all
-        CleanStreamEngine all = new CleanStreamEngine();
+        SiftEngine all = new SiftEngine();
         all.setOptions(m, true, true, 100);
         all.setCues(Arrays.asList(new CleanCue(ms(20), ms(22), "Nice weather today.")));
         check("everything: transcribes clean lines too", all.wantsSpeech(ms(19), ms(23)), "");
@@ -95,7 +95,7 @@ public class CleanStreamEngineTest {
         check("everything: mutes swear the subtitles left out", all.schedule.isMuted(ms(20.5)) && !all.schedule.isMuted(ms(20.9)), all.stats());
 
         // Long line, nothing heard in time: estimate around the swear instead of muting all 6 seconds
-        CleanStreamEngine est = new CleanStreamEngine();
+        SiftEngine est = new SiftEngine();
         est.setOptions(m, true, false, 100);
         List<String> logs = new ArrayList<>();
         est.setLogger(logs::add);
@@ -105,14 +105,14 @@ public class CleanStreamEngineTest {
         check("long-line fallback is an estimate, not the whole line", est.schedule.isMuted(ms(44.6)) && !est.schedule.isMuted(ms(41.0)), est.stats());
         check("decision logged with reason", logs.size() == 1 && logs.get(0).contains("fallback") && logs.get(0).contains("nothing transcribed yet") && !logs.get(0).contains("fucking"), logs);
         // Built-in long line that can't be placed: estimate instead of muting until it disappears
-        CleanStreamEngine bl = new CleanStreamEngine();
+        SiftEngine bl = new SiftEngine();
         bl.setOptions(m, true, false, 100);
         bl.setCues(null);
         boolean lm = bl.onVisibleLine("Listen to me, I am telling you this is the best fucking deal on the street.", ms(70));
         check("built-in long line: estimated window, no open-ended mute", !lm && bl.schedule.size() == 1 && !bl.schedule.isMuted(ms(70.5)), bl.stats());
 
         // Guided decoding: only audio near undecided swear lines
-        CleanStreamEngine g = new CleanStreamEngine();
+        SiftEngine g = new SiftEngine();
         g.setOptions(m, true, false, 100);
         g.setCues(Arrays.asList(new CleanCue(ms(100), ms(103), "What the fuck?"), new CleanCue(ms(200), ms(202), "Hello.")));
         check("decode near swear line", g.wantsAudioAt(ms(98)) && g.wantsAudioAt(ms(104)), "");

@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;

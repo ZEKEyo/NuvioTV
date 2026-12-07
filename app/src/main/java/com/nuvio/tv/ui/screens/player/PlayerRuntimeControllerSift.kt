@@ -1,0 +1,304 @@
+package com.nuvio.tv.ui.screens.player
+
+import android.net.Uri
+import android.os.SystemClock
+import android.text.SpannableStringBuilder
+import android.util.Log
+import androidx.media3.common.text.Cue
+import androidx.media3.extractor.text.CuesWithTiming
+import com.nuvio.tv.ui.screens.player.sift.siftAnalysisFormat
+import com.nuvio.tv.ui.screens.player.sift.CleanCue
+import com.nuvio.tv.ui.screens.player.sift.SiftAudio
+import com.nuvio.tv.ui.screens.player.sift.SiftListener
+import com.nuvio.tv.ui.screens.player.sift.SiftMpvReader
+import com.nuvio.tv.ui.screens.player.sift.ProfanityMatcher
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
+import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Sift profanity filter, wired into the player.
+ *
+ * With "Clean swears" on (subtitle settings), every subtitle, built-in or from an addon, is
+ * censored on screen, and swears are muted:
+ *  - Listening on: audio is heard ahead of playback and transcribed on-device, and each swear is
+ *    placed on the exact word ([com.nuvio.tv.ui.screens.player.sift.SiftEngine]).
+ *    ExoPlayer is silenced sample-accurately in its audio output; libmpv via its mute property.
+ *  - Listening off, or a swear that can't be placed: the subtitle line is muted.
+ * Subtitles from the Sift addon also carry an invisible U+2060 marker on each swear's span.
+ */
+internal const val SIFT_MUTE_MARK = '⁠'
+
+private const val SIFT_TICK_MS = 30L
+private const val SIFT_LOG_TAG = "Sift"
+private const val SIFT_PAD_MS = 120L
+private const val SIFT_SEEK_US = 2_500_000L
+private val siftMatcher: ProfanityMatcher = ProfanityMatcher.standard()
+
+/** Read by the subtitle renderers, which run outside the controller. */
+internal object SiftDisplay {
+    @Volatile var censor: Boolean = false
+
+    fun censorText(text: String): String = if (censor) siftMatcher.censor(text) else text
+
+    fun censorCues(cues: List<Cue>): List<Cue> {
+        if (!censor || cues.isEmpty()) return cues
+        var changed = false
+        val out = cues.map { cue ->
+            val text = cue.text ?: return@map cue
+            val hits = siftMatcher.find(text)
+            if (hits.isEmpty()) return@map cue
+            changed = true
+            val censored = SpannableStringBuilder(text)
+            for (hit in hits) {
+                for (i in hit[0] until hit[1]) if (!censored[i].isWhitespace()) censored.replace(i, i + 1, "*")
+            }
+            cue.buildUpon().setText(censored).build()
+        }
+        return if (changed) out else cues
+    }
+}
+
+internal fun PlayerRuntimeController.startSift() {
+    siftJob?.cancel()
+    siftJob = scope.launch {
+        launch { subtitleCueTracker.state.collect { onSiftVisibleText(it) } }
+        while (isActive) {
+            runCatching { siftTick() }
+                .onFailure { Log.w(PlayerRuntimeController.TAG, "Sift: ${it.message}") }
+            delay(SIFT_TICK_MS)
+        }
+    }
+}
+
+private fun PlayerRuntimeController.siftTick() {
+    val style = currentPlayerSettingsForReport.subtitleStyle
+    if (!style.cleanSwears) {
+        if (SiftDisplay.censor || siftListener != null || siftCueKey != null) stopSift()
+        return
+    }
+    SiftDisplay.censor = true
+    siftEngine.setLogger { Log.i(SIFT_LOG_TAG, it) }
+    siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, style.cleanSwearsListenAll, SIFT_PAD_MS)
+    SiftAudio.schedule = siftEngine.schedule
+
+    if (siftStreamUrl != currentStreamUrl) {
+        // Another film or episode: start over.
+        stopSiftListening()
+        siftEngine.reset()
+        siftCueKey = null
+        siftStreamUrl = currentStreamUrl
+    }
+
+    val posMs = currentPlaybackPositionMs() ?: return
+    val posUs = posMs * 1_000L
+    if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) siftEngine.onSeek(posUs)
+    siftLastPosUs = posUs
+
+    if (style.cleanSwearsListen) ensureSiftListening() else stopSiftListening()
+    siftListener?.let { listener ->
+        listener.playheadUs = posUs
+        // Back off while the player is buffering or has less than 8 s buffered.
+        listener.playerStarved = _exoPlayer?.let { exo ->
+            exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING ||
+                exo.bufferedPosition - exo.currentPosition < 8_000L
+        } ?: false
+    }
+    refreshSiftCues()
+    siftEngine.tick(posUs)
+    applySiftMute(posUs)
+    logSiftSummary(posUs)
+}
+
+/** Every 10 s: how far ahead speech is transcribed and what was decided (adb logcat -s Sift). */
+private fun PlayerRuntimeController.logSiftSummary(posUs: Long) {
+    val now = SystemClock.elapsedRealtime()
+    if (now - siftSummaryAtMs < 10_000L) return
+    siftSummaryAtMs = now
+    val ahead = siftEngine.transcribedAheadUs(posUs)
+    val aheadText = if (ahead == Long.MIN_VALUE) "-" else "${ahead / 100_000L / 10.0}s"
+    val listener = siftListener
+    Log.i(
+        SIFT_LOG_TAG,
+        "summary at ${posUs / 1_000_000L}s: ${listener?.status ?: "not listening"}, transcribed ahead=$aheadText, " +
+            "queued=${listener?.pendingSegments ?: 0}, segments=${listener?.segmentsHeard ?: 0}, " +
+            "cues=${if (siftEngine.cuesKnown()) "known ahead" else "built-in/unknown"}, ${siftEngine.stats()}"
+    )
+}
+
+private fun PlayerRuntimeController.ensureSiftListening() {
+    val listener = siftListener ?: SiftListener(context, siftEngine).also {
+        siftListener = it
+        SiftAudio.listener = it
+    }
+    val now = SystemClock.elapsedRealtime()
+    if (now - siftTrackCheckAtMs > 1_000L) {
+        siftTrackCheckAtMs = now
+        _exoPlayer?.let {
+            val analysis = it.currentTracks.siftAnalysisFormat()
+            if (analysis?.id != listener.selectedAudioFormat?.id) {
+                Log.i(SIFT_LOG_TAG, "listening to audio track ${analysis?.id} ${analysis?.sampleMimeType} " +
+                    "${analysis?.channelCount}ch ${analysis?.language ?: ""} ${analysis?.label ?: ""}")
+            }
+            listener.selectedAudioFormat = analysis
+        }
+    }
+    val mpv = isUsingMpvEngine()
+    if (mpv && siftMpvReader == null && currentStreamUrl.isNotBlank()) {
+        siftMpvReader = SiftMpvReader(
+            uri = Uri.parse(currentStreamUrl),
+            dataSourceFactory = PlayerPlaybackNetworking.createDataSourceFactory(context, currentHeaders),
+            sink = listener,
+            playheadMs = { siftLastPosUs / 1_000L },
+        ).also { it.start() }
+    } else if (!mpv && siftMpvReader != null) {
+        siftMpvReader?.stop()
+        siftMpvReader = null
+    }
+}
+
+private fun PlayerRuntimeController.stopSiftListening() {
+    siftMpvReader?.stop()
+    siftMpvReader = null
+    siftListener?.let {
+        if (SiftAudio.listener === it) SiftAudio.listener = null
+        it.release()
+    }
+    siftListener = null
+}
+
+/** Addon subtitles are known ahead: load all their lines so swears are decided before they play. */
+private fun PlayerRuntimeController.refreshSiftCues() {
+    val subtitle = _uiState.value.selectedAddonSubtitle
+    val offsetUs = subtitleDelayUs.get() - audioDelayUs.get()
+    // ExoPlayer's sidecar lines are what is actually shown (AutoSync may have retimed them): prefer
+    // them, and reload whenever they are replaced. libmpv loads the file itself, so fetch it.
+    val sidecar = sidecarTimedCues.takeIf { activeSidecarSubtitleKey != null && it.isNotEmpty() && !isUsingMpvEngine() }
+    val key = subtitle?.let { "${it.url}|$offsetUs|${sidecar?.let(System::identityHashCode) ?: 0}" }
+    if (key == siftCueKey) return
+    siftCueKey = key
+    siftCueJob?.cancel()
+    if (subtitle == null) {
+        siftEngine.setCues(null)
+        return
+    }
+    if (sidecar != null) {
+        siftEngine.setCues(sidecar.toCleanCues().map { it.shifted(offsetUs) })
+        return
+    }
+    siftEngine.setCues(null) // until loaded, behave as for built-in subtitles
+    siftCueJob = scope.launch {
+        val fetched = withContext(Dispatchers.IO) {
+            runCatching { CleanCue.parse(fetchSubtitleText(subtitle.url, subtitle.headers.orEmpty())) }
+                .onFailure { Log.w(PlayerRuntimeController.TAG, "Sift: subtitle download failed: ${it.message}") }
+                .getOrNull()
+        }
+        if (siftCueKey == key && !fetched.isNullOrEmpty()) siftEngine.setCues(fetched.map { it.shifted(offsetUs) })
+    }
+}
+
+// The addon splits each swear line into pieces (before / the swear / after). Join them back into
+// one line, as when the file is parsed directly, so one line isn't treated as three lines.
+private fun List<CuesWithTiming>.toCleanCues(): List<CleanCue> =
+    CleanCue.joinMarkerSplits(
+        mapNotNull { timed ->
+            val text = timed.cues.mapNotNull { it.text?.toString() }.joinToString("\n")
+            if (text.isBlank() || timed.startTimeUs == androidx.media3.common.C.TIME_UNSET) null
+            else CleanCue(timed.startTimeUs, timed.endTimeUs, text)
+        }.sortedBy { it.startUs }
+    )
+
+private fun CleanCue.shifted(offsetUs: Long): CleanCue =
+    if (offsetUs == 0L) this
+    else CleanCue(startUs + offsetUs, endUs + offsetUs, text, markerSpans.map { longArrayOf(it[0] + offsetUs, it[1] + offsetUs) })
+
+private fun fetchSubtitleText(url: String, headers: Map<String, String>): String {
+    val connection = URL(url).openConnection()
+    connection.connectTimeout = 10_000
+    connection.readTimeout = 15_000
+    headers.forEach { (k, v) -> connection.setRequestProperty(k, v) }
+    try {
+        val bytes = connection.getInputStream().use { it.readBytes() }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes)).toString()
+        } catch (_: CharacterCodingException) {
+            String(bytes, charset("windows-1252"))
+        }
+    } finally {
+        (connection as? HttpURLConnection)?.disconnect()
+    }
+}
+
+/** A line appeared on screen (any engine, any subtitle). */
+private fun PlayerRuntimeController.onSiftVisibleText(state: SubtitleCueState) {
+    if (!currentPlayerSettingsForReport.subtitleStyle.cleanSwears) return
+    val text = if (state.visible) state.text else ""
+    if (text == siftLastText) return
+    siftLastText = text
+    val posUs = (currentPlaybackPositionMs() ?: 0L) * 1_000L
+    siftLineMuted = text.isNotEmpty() && siftEngine.onVisibleLine(text, posUs)
+    applySiftMute(posUs)
+}
+
+private fun PlayerRuntimeController.applySiftMute(posUs: Long) {
+    val scheduled = siftEngine.schedule.isMuted(posUs)
+    if (isUsingMpvEngine()) {
+        val want = scheduled || siftLineMuted
+        if (want != siftMpvMuted) {
+            siftMpvMuted = want
+            mpvView?.setProfanityMute(want)
+        }
+        return
+    }
+    // ExoPlayer: scheduled words are silenced in the audio output itself; the volume is only used
+    // for whole-line fallbacks, and for passthrough audio, which can't be edited.
+    val want = siftLineMuted || (scheduled && !SiftAudio.outputIsPcm)
+    if (want != siftExoMuted) {
+        siftExoMuted = want
+        _exoPlayer?.volume = if (want) 0f else 1f
+    }
+}
+
+/** A player is being torn down or rebuilt: never carry a mute into the next one. */
+internal fun PlayerRuntimeController.onSiftPlayerReleased() {
+    if (siftExoMuted) runCatching { _exoPlayer?.volume = 1f }
+    if (siftMpvMuted) runCatching { mpvView?.setProfanityMute(false) }
+    siftExoMuted = false
+    siftMpvMuted = false
+    siftLineMuted = false
+    siftLastText = null
+}
+
+internal fun PlayerRuntimeController.stopSift() {
+    SiftDisplay.censor = false
+    stopSiftListening()
+    if (SiftAudio.schedule === siftEngine.schedule) SiftAudio.schedule = null
+    siftCueJob?.cancel()
+    siftCueJob = null
+    siftCueKey = null
+    siftEngine.reset()
+    onSiftPlayerReleased()
+}
+
+/** Diagnostics line for logs / the stats overlay. */
+internal fun PlayerRuntimeController.siftStatus(): String =
+    "Sift ${siftListener?.status ?: "not listening"} ${siftEngine.stats()}"
+
+/** A cue that carries only the marker (the addon's "mute only" track): keep it off the screen. */
+internal fun Cue.isSiftMarkerOnly(): Boolean {
+    val t = text ?: return false
+    return t.isNotEmpty() && t.all { it == SIFT_MUTE_MARK || it.isWhitespace() }
+}
+
+internal fun List<Cue>.withoutSiftMarkerOnly(): List<Cue> =
+    if (none { it.isSiftMarkerOnly() }) this else filterNot { it.isSiftMarkerOnly() }

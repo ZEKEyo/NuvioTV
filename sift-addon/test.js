@@ -25,6 +25,6 @@ const srv = http.createServer(handler).listen(0, async () => {
   const mute = await get(new URL(s.subtitles[1].url).pathname);
   console.log('--- mute.srt ---\n' + mute.body.replace(/⁠/g, '⟦MUTE⟧'));
   assert.strictEqual((await get(`/file/${b64e('http://169.254.169.254/x')}/clean.srt`)).status, 400);
-  assert((await get('/configure')).body.includes('Clean Stream'));
+  assert((await get('/configure')).body.includes('Sift'));
   console.log('ALL OK'); srv.close();
 });

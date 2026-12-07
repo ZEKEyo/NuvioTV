@@ -152,11 +152,11 @@ data class SubtitleStyleSettings(
     val useForcedSubtitles: Boolean = true,
     val showOnlyPreferredLanguages: Boolean = false,
     val stripSdh: Boolean = true,
-    /** Clean Stream: censor swears in subtitles and mute them in the audio. */
+    /** Sift: censor swears in subtitles and mute them in the audio. */
     val cleanSwears: Boolean = false,
-    /** Clean Stream: listen to the audio so only the swear word itself is muted (needs the speech model). */
+    /** Sift: listen to the audio so only the swear word itself is muted (needs the speech model). */
     val cleanSwearsListen: Boolean = true,
-    /** Clean Stream: transcribe all speech, catching swears the subtitles leave out (uses more processing). */
+    /** Sift: transcribe all speech, catching swears the subtitles leave out (uses more processing). */
     val cleanSwearsListenAll: Boolean = false,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
@@ -791,9 +791,9 @@ class PlayerSettingsDataStore @Inject constructor(
     private val subtitleUseForcedSubtitlesKey = booleanPreferencesKey("subtitle_use_forced_subtitles")
     private val subtitleShowOnlyPreferredLanguagesKey = booleanPreferencesKey("subtitle_show_only_preferred_languages")
     private val subtitleStripSdhKey = booleanPreferencesKey("subtitle_strip_sdh")
-    private val cleanSwearsKey = booleanPreferencesKey("clean_stream_clean_swears")
-    private val cleanSwearsListenKey = booleanPreferencesKey("clean_stream_listen")
-    private val cleanSwearsListenAllKey = booleanPreferencesKey("clean_stream_listen_all")
+    private val cleanSwearsKey = booleanPreferencesKey("sift_clean_swears")
+    private val cleanSwearsListenKey = booleanPreferencesKey("sift_listen")
+    private val cleanSwearsListenAllKey = booleanPreferencesKey("sift_listen_all")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")

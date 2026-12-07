@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -8,13 +8,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Clean Stream: finds swear words in subtitle text or recognised speech.
+ * Sift: finds swear words in subtitle text or recognised speech.
  * "*" at the end of an entry allows any suffix, at the start any prefix; plain entries are whole words.
  * Words that the source already masked (f**k, s***, ****) count as swears too, so subtitles
- * cleaned by the Clean Stream addon are still recognised.
+ * cleaned by the Sift addon are still recognised.
  */
 public final class ProfanityMatcher {
-    /** Invisible marker the Clean Stream addon puts on the exact stretch of a swear. */
+    /** Invisible marker the Sift addon puts on the exact stretch of a swear. */
     public static final char MUTE_MARK = '⁠';
 
     static final String[] MILD = {"damn", "damned", "dammit", "damnit", "hell", "crap*", "ass", "arse", "piss*",

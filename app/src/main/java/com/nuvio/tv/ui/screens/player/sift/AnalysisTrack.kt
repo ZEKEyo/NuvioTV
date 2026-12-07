@@ -1,6 +1,6 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 
-package com.nuvio.tv.ui.screens.player.cleanstream
+package com.nuvio.tv.ui.screens.player.sift
 
 import androidx.media3.common.C
 import androidx.media3.common.Format
@@ -8,10 +8,10 @@ import androidx.media3.common.Tracks
 import com.nuvio.tv.ui.screens.player.audiosync.selectedAudioFormat
 
 /**
- * The audio track Clean Stream should listen to: the cheapest-to-decode track in the same language
+ * The audio track Sift should listen to: the cheapest-to-decode track in the same language
  * as the one playing (not commentary or description), or the playing one if nothing is lighter.
  */
-internal fun Tracks.cleanStreamAnalysisFormat(): Format? {
+internal fun Tracks.siftAnalysisFormat(): Format? {
     val playing = selectedAudioFormat()
     val language = playing?.language?.takeUnless { it == C.LANGUAGE_UNDETERMINED }
     val candidates = ArrayList<Format>()

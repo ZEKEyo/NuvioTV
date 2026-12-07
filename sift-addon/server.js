@@ -6,7 +6,7 @@ const { handler } = require('./lib/addon.js');
 const PORT = Number(process.env.PORT) || 7000;
 http.createServer(handler).listen(PORT, '0.0.0.0', () => {
   const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
-  console.log(`Clean Stream addon running:`);
+  console.log(`Sift addon running:`);
   console.log(`  this PC:        http://localhost:${PORT}/configure`);
   for (const ip of ips) console.log(`  other devices:  http://${ip}:${PORT}/configure`);
 });

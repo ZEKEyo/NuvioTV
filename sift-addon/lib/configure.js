@@ -5,7 +5,7 @@ const LANGS = [['eng', 'English'], ['spa', 'Spanish'], ['fre', 'French'], ['ger'
 function configurePage(cfg, origin) {
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clean Stream – Nuvio profanity filter</title>
+<title>Sift – Nuvio profanity filter</title>
 <style>
  body{font:16px system-ui,sans-serif;background:#0e1014;color:#eceef2;max-width:560px;margin:0 auto;padding:24px}
  h1{font-size:24px;margin:0 0 4px} p{color:#a3a9b6} fieldset{border:1px solid #2a2f3a;border-radius:12px;margin:16px 0;padding:12px 16px}
@@ -15,8 +15,8 @@ function configurePage(cfg, origin) {
  code{display:block;word-break:break-all;background:#171a21;padding:10px;border-radius:8px;font-size:13px;margin-top:8px}
  .grid{display:grid;grid-template-columns:1fr 1fr}
 </style></head><body>
-<h1>🔇 Clean Stream</h1>
-<p>Swear-free subtitles for Nuvio and Stremio. With the Clean Stream Nuvio player patch, the swear words are muted too.</p>
+<h1>🔇 Sift</h1>
+<p>Swear-free subtitles for Nuvio and Stremio. With the Nuvio Sift TV app, the swear words are muted too.</p>
 <form id="f">
 <fieldset><legend>Subtitle languages</legend><div class="grid">
 ${LANGS.map(([c, n]) => `<label><input type="checkbox" name="lang" value="${c}" ${cfg.langs.includes(c) ? 'checked' : ''}> ${n}</label>`).join('')}

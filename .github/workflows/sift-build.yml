@@ -1,4 +1,4 @@
-name: Build Clean Stream APK
+name: Build Sift APK
 
 # Runs by itself on every push to dev (and from the Actions tab: Run workflow).
 # The APK is published as a GitHub release, so the TV can update itself with Obtainium.
@@ -8,14 +8,14 @@ on:
     # Docs and the addon don't change the app: no build for them.
     paths-ignore:
       - "README.md"
-      - "cleanstream-addon/**"
+      - "sift-addon/**"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: cleanstream-build
+  group: sift-build
   cancel-in-progress: true
 
 jobs:
@@ -57,22 +57,22 @@ jobs:
         # It is a personal sideload key kept in this fork, not a secret release key.
         run: |
           {
-            echo "NUVIO_RELEASE_STORE_FILE=$GITHUB_WORKSPACE/.github/cleanstream-signing.jks"
-            echo "NUVIO_RELEASE_KEY_ALIAS=cleanstream"
-            echo "NUVIO_RELEASE_KEY_PASSWORD=cleanstream"
-            echo "NUVIO_RELEASE_STORE_PASSWORD=cleanstream"
+            echo "NUVIO_RELEASE_STORE_FILE=$GITHUB_WORKSPACE/.github/sift-signing.jks"
+            echo "NUVIO_RELEASE_KEY_ALIAS=sift"
+            echo "NUVIO_RELEASE_KEY_PASSWORD=siftsift"
+            echo "NUVIO_RELEASE_STORE_PASSWORD=siftsift"
           } >> "$GITHUB_ENV"
 
-      - name: Clean Stream app identity (optimized release build next to official Nuvio)
+      - name: Sift app identity (optimized release build next to official Nuvio)
         run: |
           # ARM only (TV processors)
           sed -i 's/include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")/include("armeabi-v7a", "arm64-v8a")/' app/build.gradle.kts
           # own package and name, so it installs next to the official app
-          sed -i '/^        release {/a\            applicationIdSuffix = ".cleanstream"' app/build.gradle.kts
-          grep -rl '<string name="app_name">' app/src/main/res | xargs sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">Nuvio Clean Stream</string>#'
+          sed -i '/^        release {/a\            applicationIdSuffix = ".sift"' app/build.gradle.kts
+          grep -rl '<string name="app_name">' app/src/main/res | xargs sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">Nuvio Sift</string>#'
           # in-app updater looks at this fork (updates come through Obtainium)
           sed -i 's/"GITHUB_OWNER", "\\"NuvioMedia\\""/"GITHUB_OWNER", "\\"ZEKEyo\\""/' app/build.gradle.kts
-          grep -n 'applicationIdSuffix = ".cleanstream"\|GITHUB_OWNER' app/build.gradle.kts
+          grep -n 'applicationIdSuffix = ".sift"\|GITHUB_OWNER' app/build.gradle.kts
 
       - name: Native sidecars
         run: python3 native/usenet/scripts/fetch_prebuilts.py
@@ -80,7 +80,7 @@ jobs:
       - name: Build
         run: >
           ./gradlew --build-cache --parallel
-          :app:testPlaystoreReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.cleanstream.*'
+          :app:testPlaystoreReleaseUnitTest --tests 'com.nuvio.tv.ui.screens.player.sift.*'
           :app:assemblePlaystoreRelease --stacktrace
 
       - name: Publish release for Obtainium
@@ -88,18 +88,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk=$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)
-          cp "$apk" nuvio-cleanstream.apk
-          tag="cleanstream-${{ github.run_number }}"
-          gh release create "$tag" nuvio-cleanstream.apk \
+          cp "$apk" nuvio-sift.apk
+          tag="sift-${{ github.run_number }}"
+          gh release create "$tag" nuvio-sift.apk \
             --target "$GITHUB_SHA" --latest \
-            --title "Nuvio Clean Stream build ${{ github.run_number }}" \
+            --title "Nuvio Sift build ${{ github.run_number }}" \
             --notes "$(git log -1 --pretty=%B)"
           # keep only the 5 newest builds
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^cleanstream-' | tail -n +6 | \
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^sift-' | tail -n +6 | \
             xargs -r -I{} gh release delete {} --cleanup-tag -y
 
       - uses: actions/upload-artifact@v4
         with:
-          name: nuvio-cleanstream-apk
-          path: nuvio-cleanstream.apk
+          name: nuvio-sift-apk
+          path: nuvio-sift.apk
           if-no-files-found: error

@@ -1,6 +1,6 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 
-package com.nuvio.tv.ui.screens.player.cleanstream
+package com.nuvio.tv.ui.screens.player.sift
 
 import android.net.Uri
 import android.util.Log
@@ -21,15 +21,15 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 
 /**
- * Clean Stream hooks into ExoPlayer, installed once per player like Nuvio's audio-sync taps:
- *  - [wrapExtractors] copies the selected audio track to the active [CleanStreamListener] while it is
+ * Sift hooks into ExoPlayer, installed once per player like Nuvio's audio-sync taps:
+ *  - [wrapExtractors] copies the selected audio track to the active [SiftListener] while it is
  *    demuxed, i.e. well ahead of playback;
  *  - [wrapAudioSink] silences scheduled ranges sample-accurately right before the audio output, and
  *    lets the listener hear decoded audio when the look-ahead copy can't be decoded.
  * Nothing changes while no listener/schedule is attached.
  */
-internal object CleanStreamAudio {
-    @Volatile var listener: CleanStreamListener? = null
+internal object SiftAudio {
+    @Volatile var listener: SiftListener? = null
     @Volatile var schedule: MuteSchedule? = null
 
     /** False while the output is passthrough (still encoded), where samples can't be silenced. */
@@ -119,7 +119,7 @@ internal object CleanStreamAudio {
             runCatching {
                 PcmMuter.apply(out, f.pcmEncoding == C.ENCODING_PCM_FLOAT, f.channelCount, f.sampleRate,
                     presentationTimeUs - streamOffsetUs, plan)
-            }.onFailure { Log.w("CleanStream", "mute failed: ${it.message}") }
+            }.onFailure { Log.w("Sift", "mute failed: ${it.message}") }
             return out
         }
 
@@ -145,7 +145,7 @@ internal object CleanStreamAudio {
  * ahead of the playhead over its own connection (Nuvio's [AudioSpotSampler]), one stretch at a
  * time, into the listener. It costs extra bandwidth (the video in each stretch is downloaded too).
  */
-internal class CleanStreamMpvReader(
+internal class SiftMpvReader(
     private val uri: Uri,
     private val dataSourceFactory: DataSource.Factory,
     private val sink: AudioSampleSink,
@@ -153,7 +153,7 @@ internal class CleanStreamMpvReader(
 ) {
     @Volatile private var stopped = false
     private var readUntilMs = -1L
-    private val thread = Thread({ loop() }, "CleanStreamMpvReader").apply { isDaemon = true }
+    private val thread = Thread({ loop() }, "SiftMpvReader").apply { isDaemon = true }
 
     fun start() = thread.start()
 
@@ -183,14 +183,14 @@ internal class CleanStreamMpvReader(
                     onSpot = { _, _ -> },
                 )
                 if (result.failure != null) {
-                    Log.w("CleanStream", "mpv look-ahead read failed: ${result.failure}")
+                    Log.w("Sift", "mpv look-ahead read failed: ${result.failure}")
                     Thread.sleep(3_000)
                 }
                 if (readUntilMs == from) readUntilMs = from + STRETCH_MS
             } catch (_: InterruptedException) {
                 return
             } catch (error: Throwable) {
-                Log.w("CleanStream", "mpv look-ahead error: ${error.message}")
+                Log.w("Sift", "mpv look-ahead error: ${error.message}")
                 try { Thread.sleep(3_000) } catch (_: InterruptedException) { return }
             }
         }

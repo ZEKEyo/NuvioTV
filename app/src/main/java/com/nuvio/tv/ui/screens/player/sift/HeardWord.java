@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 /** A word the speech recogniser heard, on the media timeline (microseconds). */
 public final class HeardWord {

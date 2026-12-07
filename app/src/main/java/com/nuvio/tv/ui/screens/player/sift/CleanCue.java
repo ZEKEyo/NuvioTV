@@ -1,4 +1,4 @@
-package com.nuvio.tv.ui.screens.player.cleanstream;
+package com.nuvio.tv.ui.screens.player.sift;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,7 +10,7 @@ public final class CleanCue {
     public final long startUs;
     public final long endUs;
     public final String text;
-    /** Clean Stream addon marker spans inside this line ([start, end] pairs), when it came from the addon. */
+    /** Sift addon marker spans inside this line ([start, end] pairs), when it came from the addon. */
     public final List<long[]> markerSpans;
 
     public CleanCue(long startUs, long endUs, String text) {
@@ -40,7 +40,7 @@ public final class CleanCue {
         return TAGS.matcher(t).replaceAll("").replace("\\N", "\n").replace("\\n", "\n");
     }
 
-    /** Parses SRT, WebVTT or ASS/SSA text. Cues come back sorted, with the Clean Stream marker splits joined. */
+    /** Parses SRT, WebVTT or ASS/SSA text. Cues come back sorted, with the Sift marker splits joined. */
     public static List<CleanCue> parse(String text) {
         if (text == null) return new ArrayList<>();
         text = text.replace("﻿", "").replace("\r\n", "\n").replace('\r', '\n');

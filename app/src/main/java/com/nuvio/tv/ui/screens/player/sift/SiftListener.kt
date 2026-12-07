@@ -1,6 +1,6 @@
 @file:OptIn(androidx.media3.common.util.UnstableApi::class)
 
-package com.nuvio.tv.ui.screens.player.cleanstream
+package com.nuvio.tv.ui.screens.player.sift
 
 import android.content.Context
 import android.os.Process
@@ -25,8 +25,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Clean Stream: hears the film's audio ahead of playback and turns it into words for
- * [CleanStreamEngine].
+ * Sift: hears the film's audio ahead of playback and turns it into words for
+ * [SiftEngine].
  *
  * Reuses Nuvio's audio-sync building blocks: compressed audio copied while ExoPlayer demuxes it
  * (as far ahead as the player buffers) or sampled ahead over its own connection (libmpv), decoded
@@ -34,9 +34,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * ([SpeechSegmenter]) and transcribed on-device by the shared sherpa-onnx recogniser.
  * Segments are transcribed nearest-first; ones playback has already passed are dropped.
  */
-internal class CleanStreamListener(
+internal class SiftListener(
     context: Context,
-    private val engine: CleanStreamEngine,
+    private val engine: SiftEngine,
 ) : AudioSampleSink, PlaybackPcmListener {
     private val appContext = context.applicationContext
     private val lock = Object()
@@ -47,7 +47,7 @@ internal class CleanStreamListener(
         Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             runnable.run()
-        }, "CleanStreamAsr").apply { isDaemon = true }
+        }, "SiftAsr").apply { isDaemon = true }
     }
 
     private class Segment(val startUs: Long, val samples: FloatArray, val priority: Boolean)
@@ -64,7 +64,7 @@ internal class CleanStreamListener(
 
     /**
      * The audio track to listen to (a lighter track of the same language when the film has one,
-     * see cleanStreamAnalysisFormat); samples of other tracks are ignored.
+     * see siftAnalysisFormat); samples of other tracks are ignored.
      */
     @Volatile var selectedAudioFormat: Format? = null
 
@@ -307,7 +307,7 @@ internal class CleanStreamListener(
     }
 
     private companion object {
-        const val TAG = "CleanStream"
+        const val TAG = "Sift"
         const val MAX_PENDING = 24
         const val MAX_WORD_US = 700_000L
         const val RECOGNIZER_THREADS = 1

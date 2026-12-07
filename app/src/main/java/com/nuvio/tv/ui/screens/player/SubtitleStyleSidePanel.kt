@@ -126,7 +126,7 @@ internal fun SubtitleStyleSidePanel(
                     style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
-                // Clean Stream: clean swears for whatever subtitle is selected, built-in ones included
+                // Sift: clean swears for whatever subtitle is selected, built-in ones included
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
