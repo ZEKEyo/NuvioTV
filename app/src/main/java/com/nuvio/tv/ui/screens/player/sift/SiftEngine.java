@@ -276,6 +276,14 @@ public final class SiftEngine {
             : "could not align line with heard words";
         List<long[]> spans = listening ? burstSpans(c) : null;
         String how = "from speech bursts";
+        boolean heardOther = listening && !heard.subMap(c.startUs - 300_000L, true, c.endUs + 300_000L, true).isEmpty();
+        if (spans == null && heardOther) {
+            // Speech was heard but none of it matches the line: loud background, or other people
+            // talking over it. The swear could be anywhere, so never let it through: mute the
+            // whole line when it's short, or a wide window around the swear's place in the text.
+            spans = noisyLineSpans(c);
+            how = "whole line or wide window (noisy, words not recognised)";
+        }
         if (spans == null) {
             spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans)
                 : estimateSpans(c.text, c.startUs, c.endUs, matcher);
@@ -310,6 +318,8 @@ public final class SiftEngine {
             }
             return out.isEmpty() ? null : out;
         }
+        // Bursts that don't line up one per word aren't trustworthy enough to place a swear by.
+        if (TRUST_BURSTS_ONLY_WHEN_EXACT) return null;
         long speech = 0;
         for (long[] b : in) speech += b[1] - b[0];
         int letters = 0;
@@ -330,6 +340,26 @@ public final class SiftEngine {
     }
 
     static final long BURST_GUESS_HALF_US = 280_000L;
+    static final boolean TRUST_BURSTS_ONLY_WHEN_EXACT = true;
+    /** Noisy lines up to this long are muted whole when the swear can't be placed. */
+    static final long NOISY_WHOLE_LINE_US = 2_600_000L;
+    static final long NOISY_HALF_US = 650_000L;
+
+    private List<long[]> noisyLineSpans(CleanCue c) {
+        List<long[]> out = new ArrayList<>();
+        if (c.endUs - c.startUs <= NOISY_WHOLE_LINE_US) {
+            out.add(new long[]{c.startUs - LINE_PAD_US, c.endUs + LINE_PAD_US});
+            return out;
+        }
+        String plain = CleanCue.stripTags(c.text).replace(String.valueOf(ProfanityMatcher.MUTE_MARK), "");
+        long dur = c.endUs - c.startUs;
+        for (int[] h : matcher.find(plain)) {
+            long center = c.startUs + dur * (h[0] + h[1]) / 2 / Math.max(1, plain.length());
+            out.add(new long[]{Math.max(c.startUs - LINE_PAD_US, center - NOISY_HALF_US), Math.min(c.endUs + LINE_PAD_US, center + NOISY_HALF_US)});
+        }
+        if (out.isEmpty()) out.add(new long[]{c.startUs - LINE_PAD_US, c.endUs + LINE_PAD_US});
+        return out;
+    }
 
     /** Media time at a given amount of speech into the bursts (pauses skipped). */
     private static long speechTimeAt(List<long[]> bursts, long offsetUs) {

@@ -42,4 +42,19 @@ public class SpeechBurstsTest {
         assertFalse("first yeah not muted", e.schedule.isMuted(ms(10.3)));
         assertFalse("last yeah not muted", e.schedule.isMuted(ms(11.2)));
     }
+
+    @Test
+    public void noisyLineWithOtherSpeechIsMutedWhole() {
+        SiftEngine e = new SiftEngine();
+        e.setOptions(ProfanityMatcher.standard(), true, false, 120);
+        e.setCues(Arrays.asList(new CleanCue(ms(20.0), ms(21.4), "Fuck, yeah!")));
+        // A crowd: the recogniser hears other words, and the bursts don't line up with the line.
+        float[] s = speech(16000, new double[][]{{0.0, 0.3}, {0.35, 0.6}, {0.7, 0.9}, {1.0, 1.3}}, 1.5);
+        e.onBursts(SpeechBursts.find(s, 16000, ms(19.9)));
+        e.onHeard(Arrays.asList(new HeardWord(ms(20.1), ms(20.3), "UP"), new HeardWord(ms(20.4), ms(20.7), "THERE"),
+            new HeardWord(ms(22.0), ms(22.2), "OK")));
+        e.tick(ms(19.8));
+        assertTrue("start of line muted", e.schedule.isMuted(ms(20.1)));
+        assertTrue("end of line muted", e.schedule.isMuted(ms(21.3)));
+    }
 }
