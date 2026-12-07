@@ -103,6 +103,11 @@ private fun PlayerRuntimeController.siftTick() {
         siftStreamUrl = currentStreamUrl
         siftHeadStartPending = true
         siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
+        Log.i(
+            SIFT_LOG_TAG,
+            "Nuvio ${com.nuvio.tv.BuildConfig.VERSION_NAME} (${com.nuvio.tv.BuildConfig.VERSION_CODE}), " +
+                "Sift build ${com.nuvio.tv.BuildConfig.SIFT_BUILD} (${com.nuvio.tv.BuildConfig.SIFT_COMMIT.take(7)})"
+        )
     }
 
     val posMs = currentPlaybackPositionMs() ?: return

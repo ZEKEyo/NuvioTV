@@ -78,6 +78,9 @@ jobs:
         run: python3 native/usenet/scripts/fetch_prebuilts.py
 
       - name: Build
+        env:
+          SIFT_BUILD: ${{ github.run_number }}
+          SIFT_COMMIT: ${{ github.sha }}
         # Sift's unit tests are plain Java and run before each push, so CI only builds the APK.
         # Lint and the Sentry mapping upload are skipped: they add minutes and nothing for a sideload.
         run: >

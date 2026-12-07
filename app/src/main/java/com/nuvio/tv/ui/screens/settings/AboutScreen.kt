@@ -139,6 +139,15 @@ fun AboutSettingsContent(
                                 textAlign = TextAlign.Center
                             )
 
+                            // Nuvio Sift: which fork build this is, for comparing logs and reports.
+                            Text(
+                                text = "Nuvio Sift fork of Nuvio ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})\n" +
+                                    "Sift version: build ${BuildConfig.SIFT_BUILD} · ${BuildConfig.SIFT_COMMIT.take(7)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = NuvioTheme.colors.TextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+
                             Spacer(modifier = Modifier.height(NuvioTheme.spacing.xxs))
 
                             if (AppFeaturePolicy.inAppUpdatesEnabled) {
