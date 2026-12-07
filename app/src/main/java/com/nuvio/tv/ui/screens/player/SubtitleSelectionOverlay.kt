@@ -144,7 +144,8 @@ internal fun SubtitleSelectionOverlay(
             showOnlyPreferredLanguages = sessionShowOnlyPreferredLanguages,
             currentLanguageKey = sessionSelectedSubtitleLanguageKey,
             noneLabel = noneLabel,
-            unknownLabel = unknownLabel
+            unknownLabel = unknownLabel,
+            perAddonLimit = subtitleStyle.subtitlesPerAddon
         )
     }
     val sessionInitialLanguageKey = remember(visible, languageItems, sessionSelectedSubtitleLanguageKey) {
@@ -1248,7 +1249,10 @@ private fun SubtitleLanguageCard(
             )
             if (item.count > 0) {
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
-                CountBadge(count = item.count, selected = isSelected)
+                CountBadge(
+                    text = if (item.shown < item.count) "${item.shown} of ${item.count}" else item.count.toString(),
+                    selected = isSelected
+                )
             }
         }
     }
@@ -1388,7 +1392,7 @@ private fun SubtitleOptionCard(
 
 @Composable
 private fun CountBadge(
-    count: Int,
+    text: String,
     selected: Boolean
 ) {
     Box(
@@ -1404,7 +1408,7 @@ private fun CountBadge(
             .padding(horizontal = NuvioTheme.spacing.sm, vertical = 3.dp)
     ) {
         Text(
-            text = count.toString(),
+            text = text,
             style = MaterialTheme.typography.labelSmall,
             color = if (selected) NuvioTheme.colors.OnSecondary else NuvioTheme.colors.OnSecondary
         )
@@ -1988,7 +1992,9 @@ private fun preferredVisibleStartIndex(targetIndex: Int): Int {
 private data class SubtitleLanguageRailItem(
     val key: String,
     val label: String,
-    val count: Int
+    val count: Int,
+    /** How many of [count] are listed after "Subtitles per addon" (Nuvio Sift); equal when not limited. */
+    val shown: Int = count
 )
 
 private enum class SubtitleOptionKind {
@@ -2016,16 +2022,26 @@ private fun buildSubtitleLanguageRailItems(
     showOnlyPreferredLanguages: Boolean,
     currentLanguageKey: String,
     noneLabel: String,
-    unknownLabel: String
+    unknownLabel: String,
+    perAddonLimit: Int = 0
 ): List<SubtitleLanguageRailItem> {
     val counts = linkedMapOf<String, Int>()
+    // Sift: what the list will actually show per language once each addon is capped.
+    val shownCounts = linkedMapOf<String, Int>()
+    val perAddonSeen = mutableMapOf<Pair<String, String>, Int>()
     internalTracks.forEach { track ->
         val key = normalizeOverlayLanguageKeyForTrack(track)
         counts[key] = (counts[key] ?: 0) + 1
+        shownCounts[key] = (shownCounts[key] ?: 0) + 1
     }
     addonSubtitles.forEach { subtitle ->
         val key = normalizeOverlayLanguageKey(subtitle.lang)
         counts[key] = (counts[key] ?: 0) + 1
+        val seen = perAddonSeen.getOrDefault(key to subtitle.addonName, 0)
+        perAddonSeen[key to subtitle.addonName] = seen + 1
+        if (subtitle.isStreamProvided || perAddonLimit <= 0 || seen < perAddonLimit) {
+            shownCounts[key] = (shownCounts[key] ?: 0) + 1
+        }
     }
 
     val preferredOrder = preferredOverlayLanguageOrder(
@@ -2058,7 +2074,8 @@ private fun buildSubtitleLanguageRailItems(
             SubtitleLanguageRailItem(
                 key = key,
                 label = subtitleLanguageLabel(key, unknownLabel),
-                count = count
+                count = count,
+                shown = shownCounts[key] ?: count
             )
         }
 
