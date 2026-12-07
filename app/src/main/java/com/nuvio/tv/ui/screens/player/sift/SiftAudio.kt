@@ -34,13 +34,13 @@ internal object SiftAudio {
 
     /** False while the output is passthrough (still encoded), where samples can't be silenced. */
     @Volatile var outputIsPcm: Boolean = true
+        private set
 
     /**
      * The player's audio delay (Audio sync / manual). Nuvio shifts audio sample times by it, so the
      * output sees media time minus this; the mute schedule is in media time.
      */
     @Volatile var audioDelayUs: Long = 0L
-        private set
 
     fun wrapExtractors(factory: ExtractorsFactory): ExtractorsFactory =
         AudioSyncExtractorsFactory(factory, object : AudioSampleSink {
