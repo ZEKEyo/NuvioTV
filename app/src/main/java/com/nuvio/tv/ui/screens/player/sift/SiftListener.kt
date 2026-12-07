@@ -99,7 +99,7 @@ internal class SiftListener(
             analyzer.chunkListener = SpeechSegmenter(::onSegment)
             liveAnalyzer.chunkListener = SpeechSegmenter(::onSegment)
             // No vendor decoders: never compete with the player for its hardware decoder.
-            return AudioSyncDecoder(analyzer, liveAnalyzer, allowVendorDecoders = false) { mime ->
+            return AudioSyncDecoder(analyzer, liveAnalyzer, allowVendorDecoders = false, dialogueOnly = true) { mime ->
                 Log.i(TAG, "look-ahead decode unavailable for $mime; listening to playback output")
                 useLiveAudio = true
             }.also { decoder = it }

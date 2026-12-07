@@ -36,6 +36,11 @@ internal class AudioSyncDecoder(
      * next to the look-ahead one, which keep to platform software decoders and FFmpeg.
      */
     private val allowVendorDecoders: Boolean = true,
+    /**
+     * Sift: listen to the centre (dialogue) channel alone when the audio has one, leaving out the
+     * music and crowd noise in the other speakers.
+     */
+    private val dialogueOnly: Boolean = false,
     /** Called once per audio format that has no usable decoder. */
     private val onUnsupportedFormat: (mimeType: String) -> Unit = {},
 ) {
@@ -352,7 +357,7 @@ internal class AudioSyncDecoder(
         decodedUs.addAndGet(frames * 1_000_000L / rate)
         recordPcm(mediaTimeUs)
         if (mono.size < frames) mono = FloatArray(frames)
-        PcmDownmix.toMono(buffer, buffer.position(), frames, channels, outputFloat, centerIndex, mono)
+        PcmDownmix.toMono(buffer, buffer.position(), frames, channels, outputFloat, centerIndex, mono, dialogueOnly)
         analyzer.accept(mono, frames, rate, mediaTimeUs)
     }
 

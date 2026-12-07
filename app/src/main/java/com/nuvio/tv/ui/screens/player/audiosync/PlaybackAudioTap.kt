@@ -118,6 +118,7 @@ internal object PcmDownmix {
         isFloat: Boolean,
         centerIndex: Int,
         out: FloatArray,
+        centerOnly: Boolean = false,
     ) {
         val bytesPerSample = if (isFloat) 4 else 2
         for (frame in 0 until frames) {
@@ -126,7 +127,7 @@ internal object PcmDownmix {
                 val left = sample(buffer, base, isFloat)
                 val right = sample(buffer, base + bytesPerSample, isFloat)
                 val center = sample(buffer, base + centerIndex * bytesPerSample, isFloat)
-                out[frame] = CENTER_WEIGHT * center + SIDE_WEIGHT * (left + right)
+                out[frame] = if (centerOnly) center else CENTER_WEIGHT * center + SIDE_WEIGHT * (left + right)
             } else {
                 var sum = 0f
                 for (c in 0 until channels) sum += sample(buffer, base + c * bytesPerSample, isFloat)
