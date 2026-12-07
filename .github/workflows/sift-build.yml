@@ -69,9 +69,13 @@ jobs:
           sed -i 's/include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")/include("armeabi-v7a", "arm64-v8a")/' app/build.gradle.kts
           # own package and name, so it installs next to the official app
           sed -i '/^        release {/a\            applicationIdSuffix = ".sift"' app/build.gradle.kts
+          # the full edition keeps the Play Store edition's package, so it updates the installed Sift
+          # in place (settings kept) and the two editions replace each other
+          sed -i '/create("full") {/a\            applicationId = "com.nuvio.app"' app/build.gradle.kts
           grep -rl '<string name="app_name">' app/src/main/res | xargs sed -i 's#<string name="app_name">[^<]*</string>#<string name="app_name">Nuvio Sift</string>#'
           # in-app updater looks at this fork (updates come through Obtainium)
           sed -i 's/"GITHUB_OWNER", "\\"NuvioMedia\\""/"GITHUB_OWNER", "\\"ZEKEyo\\""/' app/build.gradle.kts
+          sed -i 's/"GITHUB_REPO", "\\"NuvioTV\\""/"GITHUB_REPO", "\\"NuvioTV-Sift\\""/' app/build.gradle.kts
           grep -n 'applicationIdSuffix = ".sift"\|GITHUB_OWNER' app/build.gradle.kts
 
       - name: Native sidecars
@@ -85,7 +89,9 @@ jobs:
         # Lint and the Sentry mapping upload are skipped: they add minutes and nothing for a sideload.
         run: >
           ./gradlew --build-cache --parallel
-          :app:assemblePlaystoreRelease
+          :app:assembleFullRelease :app:assemblePlaystoreRelease
+          -x lintVitalFullRelease -x lintVitalAnalyzeFullRelease
+          -x uploadSentryProguardMappingsFullRelease
           -x lintVitalPlaystoreRelease -x lintVitalAnalyzePlaystoreRelease
           -x uploadSentryProguardMappingsPlaystoreRelease
           --stacktrace
@@ -94,10 +100,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)
-          cp "$apk" nuvio-sift.apk
+          # the full edition (plugins, in-app trailers and updates) is the main download; the Play
+          # Store edition is kept as a backup
+          cp "$(ls app/build/outputs/apk/full/release/*universal*.apk | head -1)" nuvio-sift.apk
+          cp "$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)" playstore-backup-nuvio-sift.apk
           tag="sift-${{ github.run_number }}"
-          gh release create "$tag" nuvio-sift.apk \
+          gh release create "$tag" nuvio-sift.apk playstore-backup-nuvio-sift.apk \
             --target "$GITHUB_SHA" --latest \
             --title "Nuvio Sift build ${{ github.run_number }}" \
             --notes "$(git log -1 --pretty=%B)"
@@ -108,5 +116,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nuvio-sift-apk
-          path: nuvio-sift.apk
+          path: |
+            nuvio-sift.apk
+            playstore-backup-nuvio-sift.apk
           if-no-files-found: error
