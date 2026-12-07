@@ -322,6 +322,10 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSiftVerifyMutes(enabled: Boolean) = playerSettingsDataStore.setSiftVerifyMutes(enabled)
 
+    suspend fun setSiftDubtitles(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitles(enabled)
+
+    suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitleAutoSwitch(enabled)
+
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)
     }

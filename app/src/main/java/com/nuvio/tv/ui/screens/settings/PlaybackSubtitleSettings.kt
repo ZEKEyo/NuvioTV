@@ -107,6 +107,8 @@ internal fun PlaybackSubtitlesSection(
                 setSiftNoisyWholeLine(true)
                 setSiftVerifyMutes(false)
                 setSubtitlesPerAddon(3)
+                setSiftDubtitles(true)
+                setSiftDubtitleAutoSwitch(true)
             }
         },
         enabled = enabled
@@ -169,6 +171,24 @@ internal fun PlaybackSubtitlesSection(
         valueText = if (style.subtitlesPerAddon == 0) "All" else style.subtitlesPerAddon.toString(),
         onValueChange = { count -> onUpdate { setSubtitlesPerAddon(count) } },
         enabled = enabled
+    )
+    SettingsSectionLabel(text = "Dubtitles (Nuvio Sift)")
+    SettingsToggleRow(
+        title = "Find dubtitles (Nuvio Sift)",
+        subtitle = "With English audio (a dub), compares every English subtitle with what is said and labels " +
+            "each one \"Dubtitle: matches X%\", best first. Needs Audio sync and its speech model; samples a " +
+            "few stretches of the episode early on. Recommended: on. Light: the speech work is shared with sync.",
+        checked = style.siftDubtitles,
+        onToggle = { onUpdate { setSiftDubtitles(!style.siftDubtitles) } },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Auto-switch to best dubtitle (Nuvio Sift)",
+        subtitle = "When a subtitle matches the dub at 85% or more and clearly beats the one showing, switches " +
+            "to it and fixes its timing, with a notice. Pick another subtitle to go back. Recommended: on.",
+        checked = style.siftDubtitleAutoSwitch,
+        onToggle = { onUpdate { setSiftDubtitleAutoSwitch(!style.siftDubtitleAutoSwitch) } },
+        enabled = enabled && style.siftDubtitles
     )
 
     SettingsSectionLabel(text = stringResource(R.string.sub_style_label))

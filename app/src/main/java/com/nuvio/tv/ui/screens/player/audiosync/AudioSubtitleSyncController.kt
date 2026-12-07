@@ -34,6 +34,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
+import com.nuvio.tv.ui.screens.player.dubtitle.DubtitleScorer
+import com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus
 
 /**
  * Keeps external subtitles in sync with the audio of the playing stream.
@@ -328,6 +334,7 @@ internal class AudioSubtitleSyncController(
         asr?.onPlayhead(playbackPositionMs)
         scheduleAlignment()
         maybeSampleSpots()
+        maybeScoreDubtitles()
         val now = SystemClock.elapsedRealtime()
         if (now - lastRecognizerRefreshAtMs >= RECOGNIZER_REFRESH_MS) {
             lastRecognizerRefreshAtMs = now
@@ -357,6 +364,7 @@ internal class AudioSubtitleSyncController(
         stopPool()
         switchedAway.clear()
         handover = null
+        resetDubtitles()
         spotSamplingStarted.set(false)
         spotBytesUsed = 0L
         spotRestarts.set(0)
@@ -402,7 +410,7 @@ internal class AudioSubtitleSyncController(
         if (spotSamplingStarted.get()) return
         val source = spotSource ?: return
         val current = session ?: return
-        if (!enabled || released || source.sourceKey != sourceKey || (model != null && !estimated)) return
+        if (!enabled || released || source.sourceKey != sourceKey || (model != null && !estimated && !dubtitleHunting())) return
         if (mediaDurationMs < MIN_SAMPLED_FILM_MS) return
         // Spot-only playback never fills the timeline itself, so there is nothing to wait for.
         if (!spotOnly && timeline.knownFrameCount() < SAMPLE_AFTER_FRAMES) return
@@ -501,7 +509,7 @@ internal class AudioSubtitleSyncController(
                 mayAddConnection = ::playbackBufferedAhead,
                 isCancelled = {
                     released || !enabled || sourceKey != source.sourceKey || session == null ||
-                        (model != null && !estimated)
+                        (model != null && !estimated && !dubtitleHunting())
                 },
             ) { _, _ -> }
             sampled = result.sampled
@@ -525,7 +533,7 @@ internal class AudioSubtitleSyncController(
         // unsynced: the next subtitle's session samples the remaining spots instead of only
         // listening to playback.
         val cutShort = sampled < planned && session !== current && sourceKey == source.sourceKey &&
-            !released && enabled && (model == null || estimated)
+            !released && enabled && (model == null || estimated || dubtitleHunting())
         if (cutShort && spotRestarts.incrementAndGet() <= MAX_SPOT_RESTARTS) {
             SyncLog.i("audio sampling cut short by a subtitle change ($sampled of $planned spots); resuming for the next subtitle")
             spotSamplingStarted.set(false)
@@ -593,6 +601,7 @@ internal class AudioSubtitleSyncController(
             timeline.clear()
             decoder?.discontinuity()
             asr?.forgetHeard()
+            resetDubtitles()
         }
         updateListening()
         if (enabled && !audioIsForeign()) {
@@ -701,6 +710,8 @@ internal class AudioSubtitleSyncController(
         released = true
         session = null
         stopPool()
+        dubtitleExecutor.shutdownNow()
+        DubtitleStatus.clear()
         model = null
         decoder?.release()
         asr?.release()
@@ -829,6 +840,136 @@ internal class AudioSubtitleSyncController(
                 rateCorrected = handedOver.model.segments.first().scale != 1.0,
             ),
         )
+    }
+
+    // ---- Dubtitles (Nuvio Sift) ----
+    // Every English subtitle is scored on how many of the words heard in the audio it has at the
+    // same moment: a dub's own subtitle scores high, a translation of the original audio low. The
+    // words come from the same recognition sync uses, including the dialogue spots sampled from
+    // across the episode right after playback starts, so scores arrive within seconds.
+
+    private val dubtitleExecutor: ExecutorService = Executors.newSingleThreadExecutor { runnable ->
+        Thread({
+            Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+            runnable.run()
+        }, "NuvioDubtitles").apply { isDaemon = true }
+    }
+    private val dubtitleScoring = AtomicBoolean(false)
+    private val dubtitleFetched = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var lastDubtitleScoreAtMs = 0L
+    @Volatile private var lastDubtitleHeard = -1
+    @Volatile private var dubtitleSwitchDone = false
+    @Volatile private var dubtitleNotified: String? = null
+
+    private fun resetDubtitles() {
+        DubtitleStatus.clear()
+        dubtitleFetched.clear()
+        lastDubtitleHeard = -1
+        dubtitleSwitchDone = false
+        dubtitleNotified = null
+    }
+
+    /** Still looking for the dubtitle: sampling across the episode carries on even once synced. */
+    private fun dubtitleHunting(): Boolean {
+        if (!DubtitleStatus.enabled || audioIsForeign() || englishCandidates().size < 2) return false
+        val best = DubtitleStatus.scores.value.values.maxByOrNull { it.percent } ?: return true
+        return best.heardWords < DubtitleStatus.CONFIDENT_WORDS
+    }
+
+    private fun maybeScoreDubtitles() {
+        if (!DubtitleStatus.enabled || released || !enabled || audioIsForeign()) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDubtitleScoreAtMs < DUBTITLE_SCORE_INTERVAL_MS) return
+        lastDubtitleScoreAtMs = now
+        val english = englishCandidates()
+        if (english.isEmpty()) return
+        english.forEach { if (dubtitleFetched.add(it.url)) fetchReference(it, onReady = null) }
+        val heard = asr?.heardWords() ?: return
+        val ready = english.count { parsedReferences.containsKey(it.url) || it.url == session?.key }
+        val stamp = heard.size * 1_000 + ready
+        if (stamp == lastDubtitleHeard || !dubtitleScoring.compareAndSet(false, true)) return
+        lastDubtitleHeard = stamp
+        val source = sourceKey
+        try {
+            dubtitleExecutor.execute {
+                try {
+                    scoreDubtitles(heard, english, source)
+                } catch (error: Throwable) {
+                    SyncLog.w("dubtitles: scoring failed: ${error.message}")
+                } finally {
+                    dubtitleScoring.set(false)
+                }
+            }
+        } catch (_: Exception) {
+            dubtitleScoring.set(false)
+        }
+    }
+
+    private fun scoreDubtitles(
+        heard: List<com.nuvio.tv.ui.screens.player.audiosync.asr.HeardWord>,
+        english: List<ReferenceCandidate>,
+        source: String,
+    ) {
+        val heardWords = heard.map { DubtitleScorer.Word((it.timeSec * 1_000.0).roundToLong(), it.text) }
+        val current = session
+        val scores = LinkedHashMap<String, DubtitleScorer.Score>()
+        for (candidate in english) {
+            val dialogue = current?.takeIf { it.key == candidate.url }?.dialogue
+                ?: parsedReferences[candidate.url]
+                ?: continue
+            if (dialogue.isEmpty()) continue
+            val words = ArrayList<DubtitleScorer.Word>()
+            dialogue.forEach { (start, end, text) -> DubtitleScorer.cueWords(start, end, text, words) }
+            DubtitleScorer.score(heardWords, words)?.let { scores[candidate.url] = it }
+        }
+        if (sourceKey != source || released || scores.isEmpty()) return
+        DubtitleStatus.publish(scores)
+        val ranked = scores.entries.sortedByDescending { rank(it.key, it.value) }
+        SyncLog.i(
+            "dubtitles: ${ranked.first().value.heardWords} words heard; " +
+                ranked.take(5).joinToString { "${labelOf(it.key)}=${it.value}" }
+        )
+        // Only a subtitle in the player's own list can be switched to.
+        ranked.firstOrNull { entry -> candidates.any { it.url == entry.key } }
+            ?.let { maybeUseDubtitle(it.key, it.value, scores) }
+    }
+
+    /** Ranking: the match itself, with a small nudge from names like "dub" or "forced". */
+    private fun rank(url: String, score: DubtitleScorer.Score): Int =
+        score.percent + DubtitleScorer.nameBonus(labelOf(url), null)
+
+    private fun labelOf(url: String): String =
+        candidates.firstOrNull { it.url == url }?.label?.takeIf { it.isNotBlank() } ?: url.substringAfterLast('/').take(40)
+
+    private fun maybeUseDubtitle(bestKey: String, best: DubtitleScorer.Score, scores: Map<String, DubtitleScorer.Score>) {
+        val current = session ?: return
+        if (best.percent < DubtitleStatus.AUTO_SWITCH_PERCENT || best.heardWords < DubtitleStatus.CONFIDENT_WORDS) return
+        if (bestKey == current.key) {
+            if (dubtitleNotified != bestKey) {
+                dubtitleNotified = bestKey
+                toast("Dubtitle: matches ${best.percent}% (Nuvio Sift)")
+            }
+            return
+        }
+        if (!DubtitleStatus.autoSwitch || dubtitleSwitchDone || bestKey in switchedAway || !enabled) return
+        val currentPercent = scores[current.key]?.percent ?: 0
+        if (best.percent - currentPercent < DUBTITLE_SWITCH_MARGIN) return
+        dubtitleSwitchDone = true
+        dubtitleNotified = bestKey
+        SyncLog.i("dubtitles: SWITCHING ${current.key} ($currentPercent%) -> $bestKey ($best)")
+        switchedAway += current.key
+        stopPool()
+        val mapping = SubtitleSyncModel(listOf(SubtitleSyncSegment(0L, 1.0, best.offsetMs.toDouble())))
+        remember(bestKey, mapping)
+        handover = Handover(bestKey, mapping, "dubtitle", "Switched to dubtitle")
+        toast("Switched to dubtitle: matches ${best.percent}% (Nuvio Sift)")
+        requestSwitch(bestKey)
+    }
+
+    private fun toast(text: String) {
+        Handler(Looper.getMainLooper()).post {
+            runCatching { Toast.makeText(appContext, text, Toast.LENGTH_LONG).show() }
+        }
     }
 
     private fun englishCandidates(): List<ReferenceCandidate> =
@@ -1368,6 +1509,8 @@ internal class AudioSubtitleSyncController(
         private const val REMEMBER_PREFIX = "v3:"
         private const val MAX_REMEMBERED = 200
         private const val MAX_REFERENCES = 4
+        private const val DUBTITLE_SCORE_INTERVAL_MS = 2_000L
+        private const val DUBTITLE_SWITCH_MARGIN = 20
 
         /**
          * How long speech is recognised ahead of references still downloading: covers a slow host
@@ -1401,7 +1544,7 @@ internal class AudioSubtitleSyncController(
 
         /** Enough for a few whole sentences, which speech recognition needs. */
         private const val MIN_SPOT_AUDIO_MS = 8_000L
-        private const val MIN_SAMPLED_FILM_MS = 20 * 60_000L
+        private const val MIN_SAMPLED_FILM_MS = 12 * 60_000L
         private const val RESUME_THRESHOLD_MS = 10 * 60_000L
         private const val SPOT_BACKOFF_MS = 5L
         private const val DRAIN_TIMEOUT_MS = 10_000L

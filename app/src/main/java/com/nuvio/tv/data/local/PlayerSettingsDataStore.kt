@@ -166,6 +166,10 @@ data class SubtitleStyleSettings(
     val siftNoisyWholeLine: Boolean = true,
     /** Sift: listen again to each muted spot to fix leaks and cut-off words (heavy). */
     val siftVerifyMutes: Boolean = false,
+    /** Sift: score English subtitles against the dub's audio and label dubtitles. */
+    val siftDubtitles: Boolean = true,
+    /** Sift: switch to a near-perfect dubtitle on its own. */
+    val siftDubtitleAutoSwitch: Boolean = true,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -806,6 +810,8 @@ class PlayerSettingsDataStore @Inject constructor(
     private val siftExpectSwearsKey = booleanPreferencesKey("sift_expect_swears")
     private val siftNoisyWholeLineKey = booleanPreferencesKey("sift_noisy_whole_line")
     private val siftVerifyMutesKey = booleanPreferencesKey("sift_verify_mutes")
+    private val siftDubtitlesKey = booleanPreferencesKey("sift_dubtitles")
+    private val siftDubtitleAutoSwitchKey = booleanPreferencesKey("sift_dubtitle_auto_switch")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1293,6 +1299,8 @@ class PlayerSettingsDataStore @Inject constructor(
                         siftExpectSwears = prefs[siftExpectSwearsKey] ?: true,
                         siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
                         siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
+                        siftDubtitles = prefs[siftDubtitlesKey] ?: true,
+                        siftDubtitleAutoSwitch = prefs[siftDubtitleAutoSwitchKey] ?: true,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2085,6 +2093,14 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setCleanSwearsListenAll(enabled: Boolean) {
         store().edit { prefs -> prefs[cleanSwearsListenAllKey] = enabled }
+    }
+
+    suspend fun setSiftDubtitles(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftDubtitlesKey] = enabled }
+    }
+
+    suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftDubtitleAutoSwitchKey] = enabled }
     }
 
     suspend fun setSiftVerifyMutes(enabled: Boolean) {

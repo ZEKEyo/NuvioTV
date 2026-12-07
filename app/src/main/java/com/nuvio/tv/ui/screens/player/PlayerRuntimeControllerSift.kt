@@ -81,6 +81,8 @@ internal fun PlayerRuntimeController.startSift() {
 
 private fun PlayerRuntimeController.siftTick() {
     val style = currentPlayerSettingsForReport.subtitleStyle
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled = style.siftDubtitles
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.autoSwitch = style.siftDubtitleAutoSwitch
     if (!style.cleanSwears) {
         if (SiftDisplay.censor || siftListener != null || siftCueKey != null) stopSift()
         return

@@ -128,6 +128,8 @@ internal fun SubtitleSelectionOverlay(
     val sessionSelectedAddonSubtitle = remember(visible) { selectedAddonSubtitle?.copy() }
     val sessionInstalledSubtitleAddonOrder = remember(visible) { installedSubtitleAddonOrder.toList() }
     val sessionIsLoadingAddons = isLoadingAddons
+    // Nuvio Sift dubtitles: scores as they stood when the list opened, so it doesn't reshuffle under the cursor.
+    val sessionDubtitleScores = remember(visible) { com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.scores.value }
     val sessionSelectedSubtitleLanguageKey = remember(visible) {
         selectedSubtitleLanguageKey(
             internalTracks = sessionInternalTracks,
@@ -145,7 +147,9 @@ internal fun SubtitleSelectionOverlay(
             currentLanguageKey = sessionSelectedSubtitleLanguageKey,
             noneLabel = noneLabel,
             unknownLabel = unknownLabel,
-            perAddonLimit = subtitleStyle.subtitlesPerAddon
+            perAddonLimit = subtitleStyle.subtitlesPerAddon,
+            alwaysShownUrls = sessionDubtitleScores
+                .filterValues { it.percent >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT }.keys
         )
     }
     val sessionInitialLanguageKey = remember(visible, languageItems, sessionSelectedSubtitleLanguageKey) {
@@ -172,6 +176,7 @@ internal fun SubtitleSelectionOverlay(
             addonSubtitles = sessionAddonSubtitles,
             installedAddonOrder = sessionInstalledSubtitleAddonOrder,
             perAddonLimit = subtitleStyle.subtitlesPerAddon,
+            dubtitleScores = sessionDubtitleScores,
             selectedOptionId = activeSelectedOptionId,
             builtInLabel = builtInLabel,
             forcedLabel = forcedLabel,
@@ -1369,6 +1374,26 @@ private fun SubtitleOptionCard(
                         SubtitleFormatBadge(label = badge, selected = item.isSelected)
                     }
                 }
+                item.matchPercent?.let { percent ->
+                    val isDubtitle = percent >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT
+                    Text(
+                        text = buildString {
+                            if (item.isBestMatch) append("★ ")
+                            append(if (isDubtitle) "Dubtitle" else "Subtitle")
+                            append(": matches ").append(percent).append('%')
+                            if (item.isBestMatch) append(" · best match")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            item.isSelected -> metaColor
+                            item.isBestMatch -> Color(0xFF5BE38A)
+                            isDubtitle -> Color(0xFFA7E8BD)
+                            else -> metaColor
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (!item.meta.isNullOrBlank()) {
                     Text(
                         text = item.meta,
@@ -2011,7 +2036,10 @@ private data class SubtitleOptionRailItem(
     val isSelected: Boolean,
     val formatBadge: String? = null,
     val internalTrackIndex: Int? = null,
-    val addonSubtitle: Subtitle? = null
+    val addonSubtitle: Subtitle? = null,
+    /** Nuvio Sift: how well this subtitle matches the words heard in the audio (0-100), if scored. */
+    val matchPercent: Int? = null,
+    val isBestMatch: Boolean = false
 )
 
 private fun buildSubtitleLanguageRailItems(
@@ -2023,7 +2051,8 @@ private fun buildSubtitleLanguageRailItems(
     currentLanguageKey: String,
     noneLabel: String,
     unknownLabel: String,
-    perAddonLimit: Int = 0
+    perAddonLimit: Int = 0,
+    alwaysShownUrls: Set<String> = emptySet()
 ): List<SubtitleLanguageRailItem> {
     val counts = linkedMapOf<String, Int>()
     // Sift: what the list will actually show per language once each addon is capped.
@@ -2037,6 +2066,10 @@ private fun buildSubtitleLanguageRailItems(
     addonSubtitles.forEach { subtitle ->
         val key = normalizeOverlayLanguageKey(subtitle.lang)
         counts[key] = (counts[key] ?: 0) + 1
+        if (subtitle.url in alwaysShownUrls) {
+            shownCounts[key] = (shownCounts[key] ?: 0) + 1
+            return@forEach
+        }
         val seen = perAddonSeen.getOrDefault(key to subtitle.addonName, 0)
         perAddonSeen[key to subtitle.addonName] = seen + 1
         if (subtitle.isStreamProvided || perAddonLimit <= 0 || seen < perAddonLimit) {
@@ -2112,6 +2145,7 @@ private fun buildSubtitleOptionRailItems(
     addonSubtitles: List<Subtitle>,
     installedAddonOrder: List<String>,
     perAddonLimit: Int = 0,
+    dubtitleScores: Map<String, com.nuvio.tv.ui.screens.player.dubtitle.DubtitleScorer.Score> = emptyMap(),
     selectedOptionId: String?,
     builtInLabel: String,
     forcedLabel: String,
@@ -2120,6 +2154,9 @@ private fun buildSubtitleOptionRailItems(
     if (selectedLanguageKey == SubtitleOffLanguageKey) return emptyList()
 
     val addonOrderMap = installedAddonOrder.withIndex().associate { (index, name) -> name to index }
+    val dubtitleThreshold = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT
+    val bestDubtitleUrl = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.bestDubtitleUrl(dubtitleScores)
+    fun percentOf(subtitle: Subtitle): Int? = dubtitleScores[subtitle.url]?.percent
     fun toAddonItem(subtitle: Subtitle): SubtitleOptionRailItem {
         val optionId = addonSubtitleOptionId(subtitle)
         return SubtitleOptionRailItem(
@@ -2134,7 +2171,9 @@ private fun buildSubtitleOptionRailItems(
             meta = subtitle.id.takeIf { it.isNotBlank() && it != subtitle.lang && it != subtitle.url },
             isSelected = optionId == selectedOptionId,
             formatBadge = subtitle.subtitleFormatBadge(),
-            addonSubtitle = subtitle
+            addonSubtitle = subtitle,
+            matchPercent = percentOf(subtitle),
+            isBestMatch = subtitle.url == bestDubtitleUrl
         )
     }
 
@@ -2166,8 +2205,17 @@ private fun buildSubtitleOptionRailItems(
         .withIndex()
         .sortedWith(
             compareBy(
-                // Sift's censored subtitles come right after the built-in ones.
-                { (_, subtitle) -> if (subtitle.isSiftSubtitle()) 0 else 1 },
+                // The best dubtitle first, then Sift's censored subtitles, then other dubtitles,
+                // all right after the built-in ones.
+                { (_, subtitle) ->
+                    when {
+                        subtitle.url == bestDubtitleUrl -> 0
+                        subtitle.isSiftSubtitle() -> 1
+                        (percentOf(subtitle) ?: 0) >= dubtitleThreshold -> 2
+                        else -> 3
+                    }
+                },
+                { (_, subtitle) -> -((percentOf(subtitle) ?: 0).takeIf { it >= dubtitleThreshold } ?: 0) },
                 { (_, subtitle) -> addonOrderMap[subtitle.addonName] ?: Int.MAX_VALUE },
                 { (index, _) -> index }
             )
@@ -2180,6 +2228,8 @@ private fun buildSubtitleOptionRailItems(
             else {
                 val shown = mutableMapOf<String, Int>()
                 ranked.filter { subtitle ->
+                    // Dubtitles are always listed and don't use up the addon's places.
+                    if ((percentOf(subtitle) ?: 0) >= dubtitleThreshold) return@filter true
                     val n = shown.getOrDefault(subtitle.addonName, 0)
                     val keep = n < perAddonLimit || addonSubtitleOptionId(subtitle) == selectedOptionId
                     if (keep) shown[subtitle.addonName] = n + 1
