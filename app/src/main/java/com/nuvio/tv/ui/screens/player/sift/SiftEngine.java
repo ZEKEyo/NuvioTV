@@ -29,6 +29,8 @@ public final class SiftEngine {
     private volatile boolean listening = true;
     private volatile boolean listenAll = false;
     private volatile long padUs = 120_000L;
+    /** Noisy lines whose swear can't be placed are muted whole (setting; on by default). */
+    private volatile boolean noisySafe = true;
     /**
      * Padding after a heard word. Small: the word's end is already placed just before the next
      * word starts, and more padding here cuts into the next word.
@@ -85,6 +87,10 @@ public final class SiftEngine {
         this.listening = listening;
         this.listenAll = listenAll;
         this.padUs = Math.max(0, padMs) * 1000L;
+    }
+
+    public void setNoisySafe(boolean noisySafe) {
+        this.noisySafe = noisySafe;
     }
 
     public ProfanityMatcher matcher() {
@@ -277,7 +283,7 @@ public final class SiftEngine {
         List<long[]> spans = listening ? burstSpans(c) : null;
         String how = "from speech bursts";
         boolean heardOther = listening && !heard.subMap(c.startUs - 300_000L, true, c.endUs + 300_000L, true).isEmpty();
-        if (spans == null && heardOther) {
+        if (spans == null && heardOther && noisySafe) {
             // Speech was heard but none of it matches the line: loud background, or other people
             // talking over it. The swear could be anywhere, so never let it through: mute the
             // whole line when it's short, or a wide window around the swear's place in the text.
@@ -319,7 +325,7 @@ public final class SiftEngine {
             return out.isEmpty() ? null : out;
         }
         // Bursts that don't line up one per word aren't trustworthy enough to place a swear by.
-        if (TRUST_BURSTS_ONLY_WHEN_EXACT) return null;
+        if (noisySafe) return null;
         long speech = 0;
         for (long[] b : in) speech += b[1] - b[0];
         int letters = 0;
@@ -340,7 +346,6 @@ public final class SiftEngine {
     }
 
     static final long BURST_GUESS_HALF_US = 280_000L;
-    static final boolean TRUST_BURSTS_ONLY_WHEN_EXACT = true;
     /** Noisy lines up to this long are muted whole when the swear can't be placed. */
     static final long NOISY_WHOLE_LINE_US = 2_600_000L;
     static final long NOISY_HALF_US = 650_000L;

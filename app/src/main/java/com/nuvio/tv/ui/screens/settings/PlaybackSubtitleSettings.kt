@@ -124,6 +124,14 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setSiftExpectSwears(!style.siftExpectSwears) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
+    SettingsToggleRow(
+        title = "Remove Profanity: play it safe in noisy scenes (Nuvio Sift)",
+        subtitle = "When a crowd or loud background hides where the swear is, mute the whole short line " +
+            "so nothing slips through. Off: mute a best guess instead, which keeps more words but can miss.",
+        checked = style.siftNoisyWholeLine,
+        onToggle = { onUpdate { setSiftNoisyWholeLine(!style.siftNoisyWholeLine) } },
+        enabled = enabled && style.cleanSwears && style.cleanSwearsListen
+    )
     SliderSettingsItem(
         title = "Subtitles per addon (Nuvio Sift)",
         subtitle = "How many subtitles each addon can list per language. Built-in subtitles always show, " +

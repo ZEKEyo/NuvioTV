@@ -318,6 +318,8 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSiftExpectSwears(enabled: Boolean) = playerSettingsDataStore.setSiftExpectSwears(enabled)
 
+    suspend fun setSiftNoisyWholeLine(enabled: Boolean) = playerSettingsDataStore.setSiftNoisyWholeLine(enabled)
+
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)
     }

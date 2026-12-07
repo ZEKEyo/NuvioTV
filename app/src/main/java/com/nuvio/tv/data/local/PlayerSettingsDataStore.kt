@@ -162,6 +162,8 @@ data class SubtitleStyleSettings(
     val subtitlesPerAddon: Int = 0,
     /** Sift: tell the recogniser which swears the subtitles say are coming. */
     val siftExpectSwears: Boolean = true,
+    /** Sift: in noisy scenes, mute the whole line when the swear can't be pinpointed. */
+    val siftNoisyWholeLine: Boolean = true,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -800,6 +802,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val cleanSwearsListenAllKey = booleanPreferencesKey("sift_listen_all")
     private val subtitlesPerAddonKey = intPreferencesKey("sift_subtitles_per_addon")
     private val siftExpectSwearsKey = booleanPreferencesKey("sift_expect_swears")
+    private val siftNoisyWholeLineKey = booleanPreferencesKey("sift_noisy_whole_line")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1285,6 +1288,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         cleanSwearsListenAll = prefs[cleanSwearsListenAllKey] ?: false,
                         subtitlesPerAddon = prefs[subtitlesPerAddonKey] ?: 0,
                         siftExpectSwears = prefs[siftExpectSwearsKey] ?: true,
+                        siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2077,6 +2081,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setCleanSwearsListenAll(enabled: Boolean) {
         store().edit { prefs -> prefs[cleanSwearsListenAllKey] = enabled }
+    }
+
+    suspend fun setSiftNoisyWholeLine(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftNoisyWholeLineKey] = enabled }
     }
 
     suspend fun setSiftExpectSwears(enabled: Boolean) {

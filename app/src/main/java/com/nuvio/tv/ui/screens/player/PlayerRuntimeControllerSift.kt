@@ -88,6 +88,7 @@ private fun PlayerRuntimeController.siftTick() {
     SiftDisplay.censor = true
     siftEngine.setLogger { Log.i(SIFT_LOG_TAG, it) }
     siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, style.cleanSwearsListenAll, SIFT_PAD_MS)
+    siftEngine.setNoisySafe(style.siftNoisyWholeLine)
     SiftAudio.schedule = siftEngine.schedule
 
     if (siftStreamUrl != currentStreamUrl) {
