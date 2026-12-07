@@ -93,49 +93,67 @@ internal fun PlaybackSubtitlesSection(
         enabled = enabled
     )
     // Settings added by Nuvio Sift
+    SettingsSectionLabel(text = "Remove Profanity (Nuvio Sift)")
+    SettingsActionRow(
+        title = "Use recommended settings (Nuvio Sift)",
+        subtitle = "Turns on Remove Profanity, listening to the audio, expected swears and noisy-scene safety; " +
+            "listening to everything off; 3 subtitles per addon. Download the speech model under Audio sync too.",
+        onClick = {
+            onUpdate {
+                setCleanSwears(true)
+                setCleanSwearsListen(true)
+                setCleanSwearsListenAll(false)
+                setSiftExpectSwears(true)
+                setSiftNoisyWholeLine(true)
+                setSubtitlesPerAddon(3)
+            }
+        },
+        enabled = enabled
+    )
     SettingsToggleRow(
         title = "Remove Profanity (Nuvio Sift)",
-        subtitle = "Censors swear words in any subtitle, built-in or from an addon, and mutes them in the audio.",
+        subtitle = "Shows swear words in any subtitle as **** and mutes them in the audio. " +
+            "Without the options below, the whole subtitle line is muted. Recommended: on.",
         checked = style.cleanSwears,
         onToggle = { onUpdate { setCleanSwears(!style.cleanSwears) } },
         enabled = enabled
     )
     SettingsToggleRow(
         title = "Remove Profanity: listen to the audio (Nuvio Sift)",
-        subtitle = "Mutes only the swear word, not the whole subtitle line, by listening a few seconds ahead " +
-            "on the TV itself. Needs the English speech model (download it under Audio sync).",
+        subtitle = "Listens a few seconds ahead on the TV itself and mutes only the swear word, not the whole " +
+            "line. Needs the English speech model (Audio sync). Recommended: on. Moderate processing.",
         checked = style.cleanSwearsListen,
         onToggle = { onUpdate { setCleanSwearsListen(!style.cleanSwearsListen) } },
         enabled = enabled && style.cleanSwears
     )
     SettingsToggleRow(
         title = "Remove Profanity: listen to everything (Nuvio Sift)",
-        subtitle = "Also mutes swears the subtitles leave out, and works with subtitles turned off. " +
-            "Uses more processing.",
+        subtitle = "Transcribes all dialogue, so it also mutes swears the subtitles leave out and works with " +
+            "subtitles off. Heavy: may cause stutter on 2 GB devices. Recommended: off unless needed.",
         checked = style.cleanSwearsListenAll,
         onToggle = { onUpdate { setCleanSwearsListenAll(!style.cleanSwearsListenAll) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SettingsToggleRow(
         title = "Remove Profanity: listen for expected swears (Nuvio Sift)",
-        subtitle = "Tells the speech model which swear the subtitle says is coming, so it catches shouted " +
-            "or noisy ones. Turn off if playback has problems; takes effect on the next video.",
+        subtitle = "Tells the speech model which swear the subtitle says is coming, so shouted or noisy ones are " +
+            "caught. Slightly more processing. Recommended: on; turn off if playback struggles. Applies next video.",
         checked = style.siftExpectSwears,
         onToggle = { onUpdate { setSiftExpectSwears(!style.siftExpectSwears) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SettingsToggleRow(
         title = "Remove Profanity: play it safe in noisy scenes (Nuvio Sift)",
-        subtitle = "When a crowd or loud background hides where the swear is, mute the whole short line " +
-            "so nothing slips through. Off: mute a best guess instead, which keeps more words but can miss.",
+        subtitle = "When a crowd or loud music hides where the swear is, mutes the whole short line so nothing " +
+            "slips through. Off: mutes a best guess, keeping more words but sometimes missing. Recommended: on.",
         checked = style.siftNoisyWholeLine,
         onToggle = { onUpdate { setSiftNoisyWholeLine(!style.siftNoisyWholeLine) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SliderSettingsItem(
         title = "Subtitles per addon (Nuvio Sift)",
-        subtitle = "How many subtitles each addon can list per language. Built-in subtitles always show, " +
-            "and Sift's are listed first.",
+        subtitle = "How many subtitles each addon may list per language, best first. Built-in subtitles always " +
+            "show and Sift's are listed first. Recommended: 3.",
         values = SUBTITLES_PER_ADDON_VALUES,
         selected = style.subtitlesPerAddon,
         valueText = if (style.subtitlesPerAddon == 0) "All" else style.subtitlesPerAddon.toString(),

@@ -40,11 +40,29 @@ You need an Android TV / Google TV device and, for the first install, a PC on th
 1. Open **Nuvio Sift** and sign in with the QR code (your Nuvio account), or continue without an account.
 2. Go to **Settings → Playback → Subtitles**:
    - Turn on **Auto Sync Subtitles** and **Sync subtitles to audio**, then select **English speech model → Download** (about 74 MB, one time). This is the model Sift listens with.
-   - Turn on **Remove Profanity**. **Listen to the audio** is on by default; **listen to everything** is optional (catches more, uses more processing). Settings added by this fork are marked **(Nuvio Sift)**.
-   - Optional: **Subtitles per addon** shortens long subtitle lists (Sift's subtitles are listed first).
-3. Play something and pick a subtitle. The **Remove Profanity** switch is also in the player's subtitle style panel.
+   - Under **Remove Profanity (Nuvio Sift)**, select **Use recommended settings**.
+3. Optional, for the best results: add the [Sift subtitles addon](#optional-the-sift-subtitles-addon) and pick a **Sift** subtitle when you play something.
 
-### Installing an APK with adb
+The **Remove Profanity** switch is also in the player's subtitle style panel.
+
+## Settings added by Nuvio Sift
+
+All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **Use recommended settings** sets them all to the recommended value at once.
+
+| Setting | What it does | Recommended | Load |
+|---|---|---|---|
+| **Remove Profanity** | Shows swear words in any subtitle as `****` and mutes them in the audio. On its own it mutes the whole subtitle line. | On | Light |
+| **Listen to the audio** | Listens a few seconds ahead, on the TV itself, and mutes only the swear word instead of the whole line. Needs the English speech model. | On | Moderate |
+| **Listen to everything** | Transcribes all dialogue, so it also mutes swears the subtitles leave out and works with subtitles turned off. | Off (on only if you need it) | **Heavy**: may stutter on 2 GB devices |
+| **Listen for expected swears** | Tells the speech model which swear the subtitle says is coming, so shouted or noisy swears are still caught. Applies from the next video. | On | Moderate (turn off if playback struggles) |
+| **Play it safe in noisy scenes** | When a crowd or loud music hides exactly where the swear is, mutes the whole short line so nothing slips through. Off: mutes a best guess, which keeps more words but can miss. | On | Light |
+| **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first. | 3 | Light |
+
+**Weaker devices** (2 GB of RAM or less): keep **Listen to everything** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
+
+**Large 4K files on Wi-Fi:** see [Known issues](#known-issues) for buffer settings that help.
+
+## Installing an APK with adb
 1. On the TV: **Settings → System → About**, select **Android TV OS build** 7 times. Then **Settings → System → Developer options**: turn on **USB debugging** (and **Wireless debugging** if it's there).
 2. On your PC, download [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools), unzip it, and open a terminal in that folder.
 3. Connect:
