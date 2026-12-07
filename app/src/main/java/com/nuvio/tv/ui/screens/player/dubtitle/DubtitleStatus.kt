@@ -77,7 +77,22 @@ internal object DubtitleStatus {
         state.value = scores
     }
 
+    /** The player's corner meter: how far the search is, or its result once [done]. */
+    data class Meter(val fraction: Float, val text: String, val done: Boolean)
+
+    private val meterState = MutableStateFlow<Meter?>(null)
+    val meter: StateFlow<Meter?> = meterState.asStateFlow()
+
+    /** Once a result is shown it stays (until the next video), so the meter never reappears. */
+    fun publishMeter(next: Meter?) {
+        val previous = meterState.value
+        if (previous?.done == true && next != null && !next.done) return
+        if (previous?.done == true && next?.done == true && previous.text == next.text) return
+        meterState.value = next
+    }
+
     fun clear() {
+        meterState.value = null
         huntingFlag = false
         state.value = emptyMap()
         progressState.value = null

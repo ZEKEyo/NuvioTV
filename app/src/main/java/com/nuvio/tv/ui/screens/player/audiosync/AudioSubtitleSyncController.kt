@@ -888,6 +888,7 @@ internal class AudioSubtitleSyncController(
         if (audioIsForeign()) {
             DubtitleStatus.hunting = false
             DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): only for English audio")
+            DubtitleStatus.publishMeter(null)
             return
         }
         DubtitleStatus.hunting = dubtitleHunting()
@@ -895,7 +896,10 @@ internal class AudioSubtitleSyncController(
         if (now - lastDubtitleScoreAtMs < DUBTITLE_SCORE_INTERVAL_MS) return
         lastDubtitleScoreAtMs = now
         val english = englishCandidates()
-        if (english.isEmpty()) return
+        if (english.isEmpty()) {
+            DubtitleStatus.publishMeter(null)
+            return
+        }
         // Names that hint at a dub are downloaded first.
         english.sortedByDescending { DubtitleScorer.nameBonus(it.label + " " + it.url, null) }
             .forEach { if (dubtitleFetched.add(it.url)) fetchReference(it, onReady = null) }
@@ -914,6 +918,8 @@ internal class AudioSubtitleSyncController(
         val extra = runCatching { DubtitleStatus.extraHeard?.invoke() }.getOrNull().orEmpty()
         if (heard.isEmpty() && extra.isEmpty()) {
             DubtitleStatus.publishProgress("Dubtitles (Nuvio Sift): listening to the audio…")
+            val downloaded = english.count { parsedReferences.containsKey(it.url) }
+            DubtitleStatus.publishMeter(DubtitleStatus.Meter(0.05f + 0.2f * downloaded / english.size, "Finding dubtitle…", false))
             return
         }
         val ready = english.count { parsedReferences.containsKey(it.url) || it.url == session?.key }
@@ -962,7 +968,11 @@ internal class AudioSubtitleSyncController(
             DubtitleScorer.score(heardWords, words, DubtitleStatus.FIRST_LOOK_WORDS)?.let { scores[candidate.url] = it }
         }
         if (sourceKey != source || released) return
+        val downloadedShare = english.count { parsedReferences.containsKey(it.url) }.toFloat() / english.size.coerceAtLeast(1)
         if (scores.isEmpty()) {
+            val wordsShare = (heardWords.size / 2f / DubtitleStatus.CONFIDENT_WORDS).coerceAtMost(0.4f)
+            val share = 0.05f + 0.2f * downloadedShare + 0.75f * wordsShare
+            DubtitleStatus.publishMeter(DubtitleStatus.Meter(share, "Finding dubtitle… ${(share * 100).toInt()}%", false))
             val pending = english.size - english.count { parsedReferences.containsKey(it.url) }
             DubtitleStatus.publishProgress(
                 "Dubtitles (Nuvio Sift): listening… ${heardWords.size} words heard" +
@@ -979,6 +989,21 @@ internal class AudioSubtitleSyncController(
                 top.value.heardWords >= DubtitleStatus.CONFIDENT_WORDS ->
                     "Dubtitles (Nuvio Sift): no dubtitle among these (best ${top.value.percent}%)"
                 else -> "Dubtitles (Nuvio Sift): checking… best ${top.value.percent}% so far"
+            }
+        )
+        val runnerUpPercent = scores.filterKeys { it != top.key }.values.maxOfOrNull { it.percent } ?: 0
+        val settled = top.value.heardWords >= DubtitleStatus.CONFIDENT_WORDS ||
+            (top.value.heardWords >= DubtitleStatus.SWITCH_WORDS && top.value.percent - runnerUpPercent >= DubtitleStatus.CLEAR_LEAD)
+        DubtitleStatus.publishMeter(
+            when {
+                settled && top.value.percent >= DubtitleStatus.DUBTITLE_PERCENT ->
+                    DubtitleStatus.Meter(1f, "Dubtitle found · matches ${top.value.percent}%", true)
+                settled -> DubtitleStatus.Meter(1f, "No dubtitle for this episode", true)
+                else -> {
+                    val wordsShare = top.value.heardWords.toFloat() / DubtitleStatus.CONFIDENT_WORDS
+                    val share = (0.05f + 0.2f * downloadedShare + 0.75f * wordsShare).coerceAtMost(0.97f)
+                    DubtitleStatus.Meter(share, "Finding dubtitle… ${(share * 100).toInt()}%", false)
+                }
             }
         )
         DubtitleMemory.remember(appContext, contentKey, scores)
@@ -1007,10 +1032,8 @@ internal class AudioSubtitleSyncController(
             (best.heardWords >= DubtitleStatus.SWITCH_WORDS && best.percent - runnerUp >= DubtitleStatus.CLEAR_LEAD)
         if (best.percent < DubtitleStatus.AUTO_SWITCH_PERCENT || !sure) return
         if (bestKey == current.key) {
-            if (dubtitleNotified != bestKey) {
-                dubtitleNotified = bestKey
-                toast("Dubtitle: matches ${best.percent}% (Nuvio Sift)")
-            }
+            // Already showing it: the player's dubtitle meter says so.
+            dubtitleNotified = bestKey
             return
         }
         if (!DubtitleStatus.autoSwitch || dubtitleSwitchDone || bestKey in switchedAway || !enabled) return

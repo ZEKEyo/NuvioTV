@@ -324,6 +324,8 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSiftHeadStart(enabled: Boolean) = playerSettingsDataStore.setSiftHeadStart(enabled)
 
+    suspend fun setSiftPreferDubSources(enabled: Boolean) = playerSettingsDataStore.setSiftPreferDubSources(enabled)
+
     suspend fun setSiftDubtitles(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitles(enabled)
 
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitleAutoSwitch(enabled)

@@ -110,6 +110,7 @@ internal fun PlaybackSubtitlesSection(
                 setSubtitlesPerAddon(3)
                 setSiftDubtitles(true)
                 setSiftDubtitleAutoSwitch(true)
+                setSiftPreferDubSources(true)
             }
         },
         enabled = enabled
@@ -199,6 +200,15 @@ internal fun PlaybackSubtitlesSection(
         checked = style.siftDubtitleAutoSwitch,
         onToggle = { onUpdate { setSiftDubtitleAutoSwitch(!style.siftDubtitleAutoSwitch) } },
         enabled = enabled && style.siftDubtitles
+    )
+    SettingsToggleRow(
+        title = "Prefer English dub sources for anime (Nuvio Sift)",
+        subtitle = "In the source list for anime, sources named \"Dual Audio\", \"Dub\" or multi-audio come first " +
+            "in each addon, those that also mention English subtitles first of all. Only changes the order. " +
+            "Recommended: on.",
+        checked = style.siftPreferDubSources,
+        onToggle = { onUpdate { setSiftPreferDubSources(!style.siftPreferDubSources) } },
+        enabled = enabled
     )
 
     SettingsSectionLabel(text = stringResource(R.string.sub_style_label))

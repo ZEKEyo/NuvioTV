@@ -436,6 +436,7 @@ class StreamScreenViewModel @Inject constructor(
         streamLoadJob = newScope.launch {
             streamLoadCompleted = false
             val playerSettings = playerSettingsDataStore.playerSettings.first()
+            siftPreferDubStreams = playerSettings.subtitleStyle.siftPreferDubSources && isAnimeTitle()
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
                 directAutoPlayFlowEnabledForSession = false
@@ -1098,6 +1099,14 @@ class StreamScreenViewModel @Inject constructor(
             ensureActive()
             streamLoadCompleted = true
         }
+    }
+
+    /** Nuvio Sift: anime ids (Kitsu, MAL, AniList), the anime type, or an "Anime" genre. */
+    private fun isAnimeTitle(): Boolean {
+        val id = (contentId ?: videoId).lowercase()
+        return listOf("kitsu:", "mal:", "anilist:", "anidb:").any { id.startsWith(it) || videoId.lowercase().startsWith(it) } ||
+            contentType.equals("anime", ignoreCase = true) ||
+            genres?.contains("anime", ignoreCase = true) == true
     }
 
     private fun shouldAttemptEmbeddedMetaStreamLookup(): Boolean {

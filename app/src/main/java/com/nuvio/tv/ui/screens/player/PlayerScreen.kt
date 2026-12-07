@@ -1631,6 +1631,18 @@ fun PlayerScreen(
             )
         }
 
+        // Nuvio Sift: quiet dubtitle search meter, under the clock's corner.
+        com.nuvio.tv.ui.screens.player.dubtitle.DubtitleMeter(
+            // Only where a dub is likely: more than one audio language (dual audio). On a film in its
+            // own English, every good subtitle matches and the meter would just be noise.
+            hidden = uiState.showSubtitleOverlay || uiState.error != null || uiState.showLoadingOverlay ||
+                uiState.audioTracks.mapNotNull { it.language?.lowercase()?.take(2) }.distinct().size < 2,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 28.dp, top = 72.dp)
+                .zIndex(2.1f)
+        )
+
         // Controls overlay
         AnimatedVisibility(
             visible = playerControlsVisible,
