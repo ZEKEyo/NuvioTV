@@ -437,6 +437,10 @@ class StreamScreenViewModel @Inject constructor(
             streamLoadCompleted = false
             val playerSettings = playerSettingsDataStore.playerSettings.first()
             siftPreferDubStreams = playerSettings.subtitleStyle.siftPreferDubSources && isAnimeTitle()
+            siftWantedTitle = contentName?.takeIf { it.isNotBlank() } ?: title
+            // Anime ids number episodes per entry, so a season in a file name can't be trusted against them.
+            siftWantedSeason = if (isAnimeTitle()) null else season
+            siftWantedEpisode = episode ?: videoId.substringAfterLast(':', "").toIntOrNull()?.takeIf { videoId.count { it == ':' } >= 1 && contentType != "movie" }
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
                 directAutoPlayFlowEnabledForSession = false

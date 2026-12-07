@@ -9,6 +9,11 @@ import com.nuvio.tv.domain.model.Stream
  */
 @Volatile internal var siftPreferDubStreams: Boolean = false
 
+/** What is being opened, so only sources of that show and episode are floated (see SourceEpisodeMatcher). */
+@Volatile internal var siftWantedTitle: String = ""
+@Volatile internal var siftWantedSeason: Int? = null
+@Volatile internal var siftWantedEpisode: Int? = null
+
 private val DUB_HINT = Regex(
     "dual[ ._-]?audio|multi[ ._-]?audio|\\b(eng(lish)?[ ._-]?)?dub(bed|s)?\\b|\\beng\\s*\\+\\s*(jpn|jap)|\\ben\\s*\\+\\s*ja\\b",
     RegexOption.IGNORE_CASE
@@ -28,10 +33,15 @@ private val CAPTIONED_WEB_RIP = Regex(
 internal fun siftDubScore(stream: Stream): Int {
     val text = listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename)
         .joinToString(" ")
+    // Another show (Shippuden for Naruto) or another episode: never floated, listed after the rest.
+    val episodeMatch = SourceEpisodeMatcher.match(text, siftWantedTitle, siftWantedSeason, siftWantedEpisode)
+    if (episodeMatch == SourceEpisodeMatcher.MISMATCH) return -1
     if (!DUB_HINT.containsMatchIn(text)) return 0
     var score = 1
     if (ENGLISH_SUB_HINT.containsMatchIn(text)) score += 1
     if (CAPTIONED_WEB_RIP.containsMatchIn(text)) score += 2
+    // Confirmed to be this very episode (not a batch or an unlabelled file): ahead of the rest.
+    if (episodeMatch == SourceEpisodeMatcher.MATCH) score += 1
     return score
 }
 
