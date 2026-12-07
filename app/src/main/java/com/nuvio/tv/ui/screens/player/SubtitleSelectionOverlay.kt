@@ -170,6 +170,7 @@ internal fun SubtitleSelectionOverlay(
             internalTracks = sessionInternalTracks,
             addonSubtitles = sessionAddonSubtitles,
             installedAddonOrder = sessionInstalledSubtitleAddonOrder,
+            addonLimit = subtitleStyle.addonSubtitlesPerLanguage,
             selectedOptionId = activeSelectedOptionId,
             builtInLabel = builtInLabel,
             forcedLabel = forcedLabel,
@@ -2093,6 +2094,7 @@ private fun buildSubtitleOptionRailItems(
     internalTracks: List<TrackInfo>,
     addonSubtitles: List<Subtitle>,
     installedAddonOrder: List<String>,
+    addonLimit: Int = 0,
     selectedOptionId: String?,
     builtInLabel: String,
     forcedLabel: String,
@@ -2154,6 +2156,11 @@ private fun buildSubtitleOptionRailItems(
             )
         )
         .map { (_, subtitle) -> toAddonItem(subtitle) }
+        .let { items ->
+            // Keep only the best-ranked addon subtitles, but never hide the one that's playing.
+            if (addonLimit <= 0 || items.size <= addonLimit) items
+            else items.take(addonLimit) + items.drop(addonLimit).filter { it.isSelected }
+        }
 
     return internalItems + streamProvidedItems + addonFetchedItems
 }

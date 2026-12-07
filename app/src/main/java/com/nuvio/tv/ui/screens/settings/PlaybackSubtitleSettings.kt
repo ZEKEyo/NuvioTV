@@ -115,6 +115,18 @@ internal fun PlaybackSubtitlesSection(
         onToggle = { onUpdate { setCleanSwearsListenAll(!style.cleanSwearsListenAll) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
+    SliderSettingsItem(
+        title = "Addon subtitles per language",
+        subtitle = "Shortens the subtitle list. Built-in subtitles always show; Sift's come first, then " +
+            "your other addons in order.",
+        value = style.addonSubtitlesPerLanguage,
+        valueText = if (style.addonSubtitlesPerLanguage == 0) "All" else style.addonSubtitlesPerLanguage.toString(),
+        minValue = 0,
+        maxValue = 20,
+        step = 1,
+        onValueChange = { count -> onUpdate { setAddonSubtitlesPerLanguage(count) } },
+        enabled = enabled
+    )
 
     SettingsSectionLabel(text = stringResource(R.string.sub_style_label))
     SettingsActionRow(

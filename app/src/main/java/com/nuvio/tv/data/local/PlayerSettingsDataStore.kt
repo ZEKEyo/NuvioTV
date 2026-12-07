@@ -158,6 +158,8 @@ data class SubtitleStyleSettings(
     val cleanSwearsListen: Boolean = true,
     /** Sift: transcribe all speech, catching swears the subtitles leave out (uses more processing). */
     val cleanSwearsListenAll: Boolean = false,
+    /** How many addon subtitles to list per language (0 = all). Built-in subtitles are always listed. */
+    val addonSubtitlesPerLanguage: Int = 0,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -794,6 +796,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val cleanSwearsKey = booleanPreferencesKey("sift_clean_swears")
     private val cleanSwearsListenKey = booleanPreferencesKey("sift_listen")
     private val cleanSwearsListenAllKey = booleanPreferencesKey("sift_listen_all")
+    private val addonSubtitlesPerLanguageKey = intPreferencesKey("addon_subtitles_per_language")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1277,6 +1280,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         cleanSwears = prefs[cleanSwearsKey] ?: false,
                         cleanSwearsListen = prefs[cleanSwearsListenKey] ?: true,
                         cleanSwearsListenAll = prefs[cleanSwearsListenAllKey] ?: false,
+                        addonSubtitlesPerLanguage = prefs[addonSubtitlesPerLanguageKey] ?: 0,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2069,6 +2073,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setCleanSwearsListenAll(enabled: Boolean) {
         store().edit { prefs -> prefs[cleanSwearsListenAllKey] = enabled }
+    }
+
+    suspend fun setAddonSubtitlesPerLanguage(count: Int) {
+        store().edit { prefs -> prefs[addonSubtitlesPerLanguageKey] = count.coerceIn(0, 20) }
     }
 
     // Buffer settings functions
