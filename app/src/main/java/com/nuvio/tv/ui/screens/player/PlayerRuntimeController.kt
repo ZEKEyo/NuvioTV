@@ -680,6 +680,9 @@ class PlayerRuntimeController(
     internal var siftStreamUrl: String? = null
     internal var siftLastText: String? = null
     internal var siftLastPosUs: Long = 0L
+    internal var siftHeadStartPending: Boolean = false
+    internal var siftHeadStartDeadlineMs: Long = 0L
+    internal var siftHolding: Boolean = false
     internal var siftTrackCheckAtMs: Long = 0L
     internal var siftSummaryAtMs: Long = 0L
     internal var siftLineMuted: Boolean = false

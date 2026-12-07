@@ -106,6 +106,7 @@ internal fun PlaybackSubtitlesSection(
                 setSiftExpectSwears(true)
                 setSiftNoisyWholeLine(true)
                 setSiftVerifyMutes(false)
+                setSiftHeadStart(false)
                 setSubtitlesPerAddon(3)
                 setSiftDubtitles(true)
                 setSiftDubtitleAutoSwitch(true)
@@ -160,6 +161,15 @@ internal fun PlaybackSubtitlesSection(
             "swear-heavy films on 2-3 GB devices. Recommended: off. Applies next video.",
         checked = style.siftVerifyMutes,
         onToggle = { onUpdate { setSiftVerifyMutes(!style.siftVerifyMutes) } },
+        enabled = enabled && style.cleanSwears && style.cleanSwearsListen
+    )
+    SettingsToggleRow(
+        title = "Give Sift a head start (Nuvio Sift)",
+        subtitle = "After you press play, skip or seek, waits up to 8 s before playing so Sift has heard the " +
+            "next few lines; swears right after a jump are then caught instead of guessed. Warning: adds that " +
+            "wait every time you move around in the video. Recommended: off.",
+        checked = style.siftHeadStart,
+        onToggle = { onUpdate { setSiftHeadStart(!style.siftHeadStart) } },
         enabled = enabled && style.cleanSwears && style.cleanSwearsListen
     )
     SliderSettingsItem(

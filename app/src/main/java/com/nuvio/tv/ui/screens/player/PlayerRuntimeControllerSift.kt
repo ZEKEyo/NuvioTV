@@ -41,6 +41,8 @@ private const val SIFT_TICK_MS = 30L
 private const val SIFT_LOG_TAG = "Sift"
 private const val SIFT_PAD_MS = 120L
 private const val SIFT_SEEK_US = 2_500_000L
+private const val SIFT_HEAD_START_US = 5_000_000L
+private const val SIFT_HEAD_START_MAX_MS = 8_000L
 private val siftMatcher: ProfanityMatcher = ProfanityMatcher.standard()
 
 /** Read by the subtitle renderers, which run outside the controller. */
@@ -99,12 +101,18 @@ private fun PlayerRuntimeController.siftTick() {
         siftEngine.reset()
         siftCueKey = null
         siftStreamUrl = currentStreamUrl
+        siftHeadStartPending = true
+        siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
     }
 
     val posMs = currentPlaybackPositionMs() ?: return
     val posUs = posMs * 1_000L
     SiftAudio.audioDelayUs = audioDelayUs.get()
-    if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) siftEngine.onSeek(posUs)
+    if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) {
+        siftEngine.onSeek(posUs)
+        siftHeadStartPending = true
+        siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
+    }
     siftLastPosUs = posUs
 
     if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears, style.siftVerifyMutes) else stopSiftListening()
@@ -118,10 +126,52 @@ private fun PlayerRuntimeController.siftTick() {
                 exo.bufferedPosition - exo.currentPosition < 3_000L
         } ?: false
     }
+    siftHeadStart(posUs, style.siftHeadStart && style.cleanSwearsListen)
+    if (siftHolding) siftListener?.playerStarved = false
     refreshSiftCues()
     siftEngine.tick(posUs)
     applySiftMute(posUs)
     logSiftSummary(posUs)
+}
+
+/**
+ * Head start (setting, off by default): after a start or seek, holds playback (up to
+ * [SIFT_HEAD_START_MAX_MS]) until speech is transcribed [SIFT_HEAD_START_US] ahead, so swears right
+ * after a jump are heard rather than guessed. ExoPlayer only. Pressing play during the wait plays.
+ */
+private fun PlayerRuntimeController.siftHeadStart(posUs: Long, wanted: Boolean) {
+    val exo = _exoPlayer
+    if (!siftHeadStartPending) return
+    if (!wanted || exo == null || isUsingMpvEngine()) {
+        siftHeadStartPending = false
+        if (siftHolding) {
+            siftHolding = false
+            exo?.playWhenReady = true
+        }
+        return
+    }
+    val ahead = siftEngine.transcribedAheadUs(posUs)
+    val ready = ahead != Long.MIN_VALUE && ahead >= SIFT_HEAD_START_US
+    val timedOut = SystemClock.elapsedRealtime() > siftHeadStartDeadlineMs
+    if (ready || timedOut) {
+        siftHeadStartPending = false
+        if (siftHolding) {
+            siftHolding = false
+            exo.playWhenReady = true
+            Log.i(SIFT_LOG_TAG, "head start: playing (${if (ready) "heard ${ahead / 100_000L / 10.0}s ahead" else "waited the maximum"})")
+        }
+        return
+    }
+    if (!siftHolding) {
+        if (!exo.playWhenReady) return // paused by the user: nothing to hold
+        siftHolding = true
+        exo.playWhenReady = false
+        Log.i(SIFT_LOG_TAG, "head start: waiting for Sift to listen ahead")
+    } else if (exo.playWhenReady) {
+        // The user pressed play during the wait.
+        siftHolding = false
+        siftHeadStartPending = false
+    }
 }
 
 /** Every 10 s: how far ahead speech is transcribed and what was decided (adb logcat -s Sift). */

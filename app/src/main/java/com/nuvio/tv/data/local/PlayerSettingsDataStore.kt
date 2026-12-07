@@ -166,6 +166,8 @@ data class SubtitleStyleSettings(
     val siftNoisyWholeLine: Boolean = true,
     /** Sift: listen again to each muted spot to fix leaks and cut-off words (heavy). */
     val siftVerifyMutes: Boolean = false,
+    /** Sift: hold playback briefly after a start or seek so the recogniser gets ahead. */
+    val siftHeadStart: Boolean = false,
     /** Sift: score English subtitles against the dub's audio and label dubtitles. */
     val siftDubtitles: Boolean = true,
     /** Sift: switch to a near-perfect dubtitle on its own. */
@@ -810,6 +812,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val siftExpectSwearsKey = booleanPreferencesKey("sift_expect_swears")
     private val siftNoisyWholeLineKey = booleanPreferencesKey("sift_noisy_whole_line")
     private val siftVerifyMutesKey = booleanPreferencesKey("sift_verify_mutes")
+    private val siftHeadStartKey = booleanPreferencesKey("sift_head_start")
     private val siftDubtitlesKey = booleanPreferencesKey("sift_dubtitles")
     private val siftDubtitleAutoSwitchKey = booleanPreferencesKey("sift_dubtitle_auto_switch")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
@@ -1299,6 +1302,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         siftExpectSwears = prefs[siftExpectSwearsKey] ?: true,
                         siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
                         siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
+                        siftHeadStart = prefs[siftHeadStartKey] ?: false,
                         siftDubtitles = prefs[siftDubtitlesKey] ?: true,
                         siftDubtitleAutoSwitch = prefs[siftDubtitleAutoSwitchKey] ?: true,
                         size = prefs[subtitleSizeKey] ?: 100,
@@ -2101,6 +2105,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) {
         store().edit { prefs -> prefs[siftDubtitleAutoSwitchKey] = enabled }
+    }
+
+    suspend fun setSiftHeadStart(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftHeadStartKey] = enabled }
     }
 
     suspend fun setSiftVerifyMutes(enabled: Boolean) {
