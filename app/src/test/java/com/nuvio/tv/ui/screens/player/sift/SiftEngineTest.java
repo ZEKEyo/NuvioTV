@@ -157,4 +157,21 @@ public class SiftEngineTest {
         check("pcm float muted", fb.getFloat(2000 * 4) == 0f, fb.getFloat(2000*4));
 
             }
+
+    @Test
+    public void guessIsReplacedByExactPlacementAndDroppedOnSeek() {
+        SiftEngine e = new SiftEngine();
+        e.setOptions(ProfanityMatcher.standard(), true, false, 120);
+        e.setCues(java.util.Arrays.asList(new CleanCue(ms(10.0), ms(12.0), "who's got big voluptuous tits.")));
+        e.tick(ms(9.8)); // nothing heard yet: guess
+        org.junit.Assert.assertTrue("guess mutes something", e.schedule.size() > 0);
+        e.onHeard(java.util.Arrays.asList(w("who's", 10.0, 10.2), w("got", 10.2, 10.4), w("big", 10.4, 10.6),
+            w("voluptuous", 10.6, 11.2), w("tits", 11.25, 11.6), w("okay", 12.5, 12.8)));
+        org.junit.Assert.assertTrue("swear muted", e.schedule.isMuted(ms(11.4)));
+        org.junit.Assert.assertFalse("voluptuous not muted", e.schedule.isMuted(ms(10.9)));
+        // Rewind and play again: the old decision is dropped and made again.
+        e.onSeek(ms(9.0));
+        e.tick(ms(9.0));
+        org.junit.Assert.assertFalse("voluptuous still not muted after seek", e.schedule.isMuted(ms(10.9)));
+    }
 }

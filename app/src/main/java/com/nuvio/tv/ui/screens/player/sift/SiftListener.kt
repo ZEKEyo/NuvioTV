@@ -37,6 +37,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 internal class SiftListener(
     context: Context,
     private val engine: SiftEngine,
+    /** Tell the recogniser which swears the subtitles say are coming (Remove Profanity setting). */
+    private val expectSwears: Boolean = true,
 ) : AudioSampleSink, PlaybackPcmListener {
     private val appContext = context.applicationContext
     private val lock = Object()
@@ -236,7 +238,11 @@ internal class SiftListener(
                     synchronized(pending) { pending.clear() }
                     break
                 }
-                val words = runCatching { rec.transcribe(segment.samples) }.getOrElse {
+                val segmentEndUs = segment.startUs + segment.samples.size * 1_000_000L / SileroVad.SAMPLE_RATE
+                val expected = if (expectSwears) engine.expectedSwears(segment.startUs, segmentEndUs) else emptyList()
+                val words = runCatching {
+                    if (expected.isEmpty()) rec.transcribe(segment.samples) else rec.transcribe(segment.samples, expected)
+                }.getOrElse {
                     Log.w(TAG, "transcribe failed: ${it.message}")
                     emptyList()
                 }
@@ -290,6 +296,7 @@ internal class SiftListener(
                 AsrModel.directory(appContext),
                 RECOGNIZER_THREADS,
                 lowMemory = SpotConnections.isLowMemoryTv(appContext),
+                hotwords = expectSwears,
             )
         }.onSuccess {
             recognizer = it

@@ -16,8 +16,19 @@ internal class SherpaSpeechToText(
     threads: Int,
     /** Trades some speed for a smaller footprint (see [AsrModelFiles.provider]). */
     lowMemory: Boolean = false,
+    /** Sift: allow listening for expected words (beam search with hotwords). */
+    hotwords: Boolean = false,
 ) : SpeechToText, AutoCloseable {
     val modelFormat = AsrModelFiles.format(modelDir)
+
+    /**
+     * Sift: the BPE vocabulary that lets the recogniser be told which words to listen for
+     * (hotwords). It is written next to tokens.txt the first time; without it, hotwords are off and
+     * decoding stays the original greedy search.
+     */
+    private val bpeVocab: File? = if (hotwords) runCatching { ensureBpeVocab(modelDir) }.getOrNull() else null
+    val supportsHotwords: Boolean get() = bpeVocab != null
+
     private val recognizer = OfflineRecognizer(
         config = OfflineRecognizerConfig(
             featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -31,8 +42,15 @@ internal class SherpaSpeechToText(
                 numThreads = threads,
                 modelType = "transducer",
                 provider = AsrModelFiles.provider(modelDir, modelFormat, lowMemory),
-            ),
-            decodingMethod = "greedy_search",
+            ).also { model ->
+                if (bpeVocab != null) {
+                    model.modelingUnit = "bpe"
+                    model.bpeVocab = bpeVocab.absolutePath
+                }
+            },
+            decodingMethod = if (bpeVocab != null) "modified_beam_search" else "greedy_search",
+            maxActivePaths = 4,
+            hotwordsScore = HOTWORD_SCORE,
         ),
     )
 
@@ -48,10 +66,60 @@ internal class SherpaSpeechToText(
         }
     }
 
+    /**
+     * Like [transcribe], but listens harder for [hotwords] (words the subtitles say are coming, such
+     * as a swear). Words are upper case letters and apostrophes; anything else is left out.
+     */
+    fun transcribe(samples: FloatArray, hotwords: Collection<String>): List<Pair<Double, String>> {
+        val cleaned = hotwords
+            .map { word ->
+                word.uppercase().filter { c -> c in 'A'..'Z' || c == '\'' || c == ' ' }
+                    .split(' ').filter { it.isNotEmpty() }.joinToString(" ")
+            }
+            .filter { it.length >= 2 }
+            .distinct()
+        if (!supportsHotwords || cleaned.isEmpty()) return transcribe(samples)
+        val stream = runCatching { recognizer.createStream(cleaned.joinToString("/")) }
+            .getOrElse { return transcribe(samples) }
+        try {
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            recognizer.decode(stream)
+            val result = recognizer.getResult(stream)
+            return mergeTokens(result.tokens, result.timestamps)
+        } finally {
+            stream.release()
+        }
+    }
+
     override fun close() = recognizer.release()
 
     companion object {
         private const val SAMPLE_RATE = 16_000
+        private const val HOTWORD_SCORE = 2.0f
+        private const val BPE_VOCAB = "bpe.vocab"
+
+        /**
+         * Builds a sentencepiece-style bpe.vocab ("piece<TAB>score") from tokens.txt ("piece id").
+         * For BPE models sentencepiece scores pieces by merge order, which is the id order:
+         * score = -id, and 0 for the special pieces (<blk>, <sos/eos>, <unk>).
+         */
+        internal fun ensureBpeVocab(modelDir: File): File {
+            val out = File(modelDir, BPE_VOCAB)
+            if (out.isFile && out.length() > 0L) return out
+            val lines = File(modelDir, AsrModel.TOKENS).readLines().mapNotNull { line ->
+                val parts = line.trim().split(Regex("\\s+"))
+                if (parts.size != 2) return@mapNotNull null
+                val id = parts[1].toIntOrNull() ?: return@mapNotNull null
+                val piece = parts[0]
+                val score = if (piece.startsWith("<") && piece.endsWith(">")) 0f else -id.toFloat()
+                id to "$piece\t$score"
+            }.sortedBy { it.first }.map { it.second }
+            require(lines.size > 10) { "tokens.txt looks empty" }
+            val tmp = File(modelDir, "$BPE_VOCAB.tmp")
+            tmp.writeText(lines.joinToString("\n", postfix = "\n"))
+            require(tmp.renameTo(out)) { "could not write $BPE_VOCAB" }
+            return out
+        }
 
         /** BPE pieces starting with "▁" (or a space) begin a new word. */
         fun mergeTokens(tokens: Array<String>, timestamps: FloatArray): List<Pair<Double, String>> {

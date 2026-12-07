@@ -316,6 +316,8 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSubtitlesPerAddon(count: Int) = playerSettingsDataStore.setSubtitlesPerAddon(count)
 
+    suspend fun setSiftExpectSwears(enabled: Boolean) = playerSettingsDataStore.setSiftExpectSwears(enabled)
+
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)
     }

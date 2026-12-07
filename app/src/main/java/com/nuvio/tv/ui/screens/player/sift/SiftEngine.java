@@ -38,7 +38,11 @@ public final class SiftEngine {
     static final long EXACT_PAD_US = 15_000L;
 
     private List<CleanCue> flagged = Collections.emptyList();
+    /** Nothing more to do for the line (placed exactly, or past). */
     private boolean[] resolved = new boolean[0];
+    /** The line is muted by a guess for now; keep trying to place it exactly until it plays. */
+    private boolean[] guessed = new boolean[0];
+    private volatile long lastPlayheadUs = Long.MIN_VALUE;
     private boolean cuesKnown = false;
     private final TreeMap<Long, HeardWord> heard = new TreeMap<>();
 
@@ -90,14 +94,18 @@ public final class SiftEngine {
         synchronized (lock) {
             if (cues == null) {
                 cuesKnown = false;
+                clearLineMutes();
                 flagged = Collections.emptyList();
                 resolved = new boolean[0];
+                guessed = new boolean[0];
                 return;
             }
             List<CleanCue> f = new ArrayList<>();
             for (CleanCue c : cues) if (matcher.contains(c.text) || !c.markerSpans.isEmpty()) f.add(c);
+            clearLineMutes();
             flagged = f;
             resolved = new boolean[f.size()];
+            guessed = new boolean[f.size()];
             cuesKnown = true;
         }
     }
@@ -148,6 +156,27 @@ public final class SiftEngine {
         }
     }
 
+    /**
+     * Swear words the subtitles say are spoken in or near [startUs, endUs], for the recogniser to
+     * listen for. Empty when the subtitles aren't known ahead.
+     */
+    public List<String> expectedSwears(long startUs, long endUs) {
+        List<String> out = new ArrayList<>();
+        synchronized (lock) {
+            if (!cuesKnown) return out;
+            for (CleanCue c : flagged) {
+                if (c.startUs - 1_000_000L >= endUs || c.endUs + 1_000_000L <= startUs) continue;
+                String plain = CleanCue.stripTags(c.text).replace(String.valueOf(ProfanityMatcher.MUTE_MARK), "");
+                for (int[] h : matcher.find(plain)) {
+                    String word = plain.substring(h[0], h[1]);
+                    // Masked swears ("f***") can't be listened for.
+                    if (word.matches("[\\p{L}' ]+") && !out.contains(word)) out.add(word);
+                }
+            }
+        }
+        return out;
+    }
+
     /** How far past the playhead speech has been transcribed (negative: behind). */
     public long transcribedAheadUs(long playheadUs) {
         long last = lastHeardEndUs;
@@ -164,16 +193,19 @@ public final class SiftEngine {
                 last = Math.max(last, w.endUs);
                 lastHeardEndUs = Math.max(lastHeardEndUs, w.endUs);
                 if (matcher.isSwearWord(w.text)) {
-                    schedule.add(w.startUs - leadPad(w), w.endUs + tailPad(w));
+                    schedule.set("heard:" + w.startUs / 50_000L, Collections.singletonList(
+                        new long[]{w.startUs - leadPad(w), w.endUs + tailPad(w)}));
                     heardSwears++;
                     log("heard swear " + clock(w.startUs) + "-" + clock(w.endUs) + (w.exactEdges ? " (edges snapped)" : "")
                         + " \"" + matcher.censor(w.text) + "\" in: " + context(words, w));
                 }
             }
             // A flagged line is ready once speech after it has been heard.
+            // A flagged line is ready once speech after it has been heard. Lines muted by a guess
+            // are retried too, as long as they haven't finished playing.
             for (int i = 0; i < flagged.size(); i++) {
                 CleanCue c = flagged.get(i);
-                if (!resolved[i] && c.endUs < last) resolve(i, false);
+                if (!resolved[i] && c.endUs < last && c.endUs > lastPlayheadUs) resolve(i, false);
             }
         }
     }
@@ -181,11 +213,12 @@ public final class SiftEngine {
     /** Called often with the playhead: lines about to start get decided, using a fallback if needed. */
     public void tick(long playheadUs) {
         synchronized (lock) {
+            lastPlayheadUs = playheadUs;
             for (int i = 0; i < flagged.size(); i++) {
                 if (resolved[i]) continue;
                 CleanCue c = flagged.get(i);
                 if (c.endUs < playheadUs) { resolved[i] = true; continue; }
-                if (c.startUs - playheadUs <= DECISION_LEAD_US) resolve(i, true);
+                if (!guessed[i] && c.startUs - playheadUs <= DECISION_LEAD_US) resolve(i, true);
             }
             Long cut = heard.lowerKey(playheadUs - KEEP_HEARD_US);
             if (cut != null) heard.headMap(cut, true).clear();
@@ -196,8 +229,14 @@ public final class SiftEngine {
     public void onSeek(long playheadUs) {
         synchronized (lock) {
             lastHeardEndUs = Long.MIN_VALUE;
+            lastPlayheadUs = playheadUs;
             for (int i = 0; i < flagged.size(); i++) {
-                if (flagged.get(i).endUs >= playheadUs) resolved[i] = false;
+                if (flagged.get(i).endUs >= playheadUs) {
+                    // Decide it again from fresh audio; an old guess must not linger.
+                    if (guessed[i]) schedule.remove(lineKey(i));
+                    resolved[i] = false;
+                    guessed[i] = false;
+                }
             }
         }
     }
@@ -207,10 +246,15 @@ public final class SiftEngine {
         if (listening) {
             List<long[]> spans = WordLocator.locate(c.text, c.startUs, c.endUs, heardList(), matcher);
             if (spans != null && !spans.isEmpty()) {
-                for (long[] s : spans) schedule.add(s[0] - leadPad(heard.get(s[0])), s[1] + tailPad(heard.get(s[0])));
+                List<long[]> padded = new ArrayList<>();
+                for (long[] s : spans) padded.add(new long[]{s[0] - leadPad(heard.get(s[0])), s[1] + tailPad(heard.get(s[0]))});
+                schedule.set(lineKey(i), padded); // replaces a guess made earlier
+                boolean upgraded = guessed[i];
                 resolved[i] = true;
+                guessed[i] = false;
                 located++;
-                log("placed " + describe(spans) + " in line " + clock(c.startUs) + " \"" + matcher.censor(c.text) + "\"");
+                log((upgraded ? "placed (replacing guess) " : "placed ") + describe(spans) + " in line " + clock(c.startUs)
+                    + " \"" + matcher.censor(c.text) + "\"");
                 return;
             }
         }
@@ -220,11 +264,21 @@ public final class SiftEngine {
             : lastHeardEndUs < c.endUs ? "speech not transcribed yet (behind by " + (c.endUs - lastHeardEndUs) / 1000 + " ms)"
             : "could not align line with heard words";
         List<long[]> spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans) : estimateSpans(c.text, c.startUs, c.endUs, matcher);
-        for (long[] s : spans) schedule.add(s[0], s[1]);
-        resolved[i] = true;
+        schedule.set(lineKey(i), spans);
+        // Listening: keep trying to place it exactly until it plays. Not listening: final.
+        if (listening) guessed[i] = true; else resolved[i] = true;
         fallbacks++;
         log("fallback " + describe(spans) + " for line " + clock(c.startUs) + "-" + clock(c.endUs) + " (" + reason + ") \""
             + matcher.censor(c.text) + "\"");
+    }
+
+    private String lineKey(int i) {
+        CleanCue c = flagged.get(i);
+        return "line:" + c.startUs + ":" + i;
+    }
+
+    private void clearLineMutes() {
+        for (int i = 0; i < flagged.size(); i++) schedule.remove(lineKey(i));
     }
 
     /** The addon pads its estimated swear windows generously; keep a tighter window around the middle. */
@@ -343,6 +397,8 @@ public final class SiftEngine {
             schedule.clear();
             flagged = Collections.emptyList();
             resolved = new boolean[0];
+            guessed = new boolean[0];
+            lastPlayheadUs = Long.MIN_VALUE;
             cuesKnown = false;
             located = fallbacks = heardSwears = 0;
             lastHeardEndUs = Long.MIN_VALUE;

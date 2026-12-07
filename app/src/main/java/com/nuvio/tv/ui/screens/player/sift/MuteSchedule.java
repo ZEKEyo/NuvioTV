@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player.sift;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -8,53 +9,83 @@ import java.util.TreeMap;
 /**
  * Thread-safe set of media-time ranges (microseconds) to mute. Overlapping ranges are merged.
  * Written by the analysis threads, read by the audio output thread for every buffer.
+ *
+ * Ranges belong to a source key (a subtitle line, a heard word), so a rough guess for a line can
+ * be replaced by the exact placement once the audio has been heard, and dropped after a seek.
  */
 public final class MuteSchedule {
-    private final TreeMap<Long, Long> ranges = new TreeMap<>();
+    private final Map<String, List<long[]>> sources = new HashMap<>();
+    private TreeMap<Long, Long> merged = new TreeMap<>();
+    private long anonymous = 0;
     private volatile long version = 0;
 
+    /** Adds ranges that are never replaced. */
     public synchronized void add(long startUs, long endUs) {
         if (endUs <= startUs) return;
-        Map.Entry<Long, Long> before = ranges.floorEntry(startUs);
-        if (before != null && before.getValue() >= startUs) {
-            startUs = before.getKey();
-            endUs = Math.max(endUs, before.getValue());
+        List<long[]> one = new ArrayList<>();
+        one.add(new long[]{startUs, endUs});
+        sources.put("anon:" + (anonymous++), one);
+        rebuild();
+    }
+
+    /** Sets (replacing) the ranges of one source. */
+    public synchronized void set(String key, List<long[]> ranges) {
+        List<long[]> copy = new ArrayList<>();
+        for (long[] r : ranges) if (r[1] > r[0]) copy.add(new long[]{r[0], r[1]});
+        if (copy.isEmpty()) sources.remove(key); else sources.put(key, copy);
+        rebuild();
+    }
+
+    public synchronized void remove(String key) {
+        if (sources.remove(key) != null) rebuild();
+    }
+
+    public synchronized boolean has(String key) {
+        return sources.containsKey(key);
+    }
+
+    private void rebuild() {
+        List<long[]> all = new ArrayList<>();
+        for (List<long[]> l : sources.values()) all.addAll(l);
+        all.sort((a, b) -> Long.compare(a[0], b[0]));
+        TreeMap<Long, Long> m = new TreeMap<>();
+        long s = 0, e = Long.MIN_VALUE;
+        for (long[] r : all) {
+            if (e == Long.MIN_VALUE) { s = r[0]; e = r[1]; continue; }
+            if (r[0] <= e) e = Math.max(e, r[1]);
+            else { m.put(s, e); s = r[0]; e = r[1]; }
         }
-        Map.Entry<Long, Long> next = ranges.ceilingEntry(startUs);
-        while (next != null && next.getKey() <= endUs) {
-            endUs = Math.max(endUs, next.getValue());
-            ranges.remove(next.getKey());
-            next = ranges.ceilingEntry(startUs);
-        }
-        ranges.put(startUs, endUs);
+        if (e != Long.MIN_VALUE) m.put(s, e);
+        merged = m;
         version++;
     }
 
     public synchronized boolean isMuted(long timeUs) {
-        Map.Entry<Long, Long> e = ranges.floorEntry(timeUs);
+        Map.Entry<Long, Long> e = merged.floorEntry(timeUs);
         return e != null && timeUs < e.getValue();
     }
 
     /** Muted ranges that overlap [fromUs, toUs), clipped to it. */
     public synchronized List<long[]> overlapping(long fromUs, long toUs) {
         List<long[]> out = new ArrayList<>();
-        Map.Entry<Long, Long> first = ranges.floorEntry(fromUs);
-        Long key = first != null && first.getValue() > fromUs ? first.getKey() : ranges.ceilingKey(fromUs);
+        Map.Entry<Long, Long> first = merged.floorEntry(fromUs);
+        Long key = first != null && first.getValue() > fromUs ? first.getKey() : merged.ceilingKey(fromUs);
         while (key != null && key < toUs) {
-            long end = ranges.get(key);
+            long end = merged.get(key);
             if (end > fromUs) out.add(new long[]{Math.max(fromUs, key), Math.min(toUs, end)});
-            key = ranges.higherKey(key);
+            key = merged.higherKey(key);
         }
         return out;
     }
 
     public synchronized void clear() {
-        ranges.clear();
+        sources.clear();
+        merged = new TreeMap<>();
         version++;
     }
 
     public synchronized int size() {
-        return ranges.size();
+        return merged.size();
     }
 
     public long version() {
