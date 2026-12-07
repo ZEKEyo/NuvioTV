@@ -2147,6 +2147,8 @@ private fun buildSubtitleOptionRailItems(
         .withIndex()
         .sortedWith(
             compareBy(
+                // Sift's censored subtitles come right after the built-in ones.
+                { (_, subtitle) -> if (subtitle.isSiftSubtitle()) 0 else 1 },
                 { (_, subtitle) -> addonOrderMap[subtitle.addonName] ?: Int.MAX_VALUE },
                 { (index, _) -> index }
             )
@@ -2155,6 +2157,9 @@ private fun buildSubtitleOptionRailItems(
 
     return internalItems + streamProvidedItems + addonFetchedItems
 }
+
+private fun Subtitle.isSiftSubtitle(): Boolean =
+    addonName.equals("Sift", ignoreCase = true) || id.startsWith("sift-")
 
 private fun selectedSubtitleLanguageKey(
     internalTracks: List<TrackInfo>,
