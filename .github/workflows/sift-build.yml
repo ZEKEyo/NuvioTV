@@ -87,25 +87,22 @@ jobs:
           SIFT_COMMIT: ${{ github.sha }}
         # Sift's unit tests are plain Java and run before each push, so CI only builds the APK.
         # Lint and the Sentry mapping upload are skipped: they add minutes and nothing for a sideload.
+        # One edition at a time: building both at once ran the runner out of memory.
         run: >
-          ./gradlew --build-cache --parallel
-          :app:assembleFullRelease :app:assemblePlaystoreRelease
+          ./gradlew --build-cache
+          :app:assembleFullRelease
           -x lintVitalFullRelease -x lintVitalAnalyzeFullRelease
           -x uploadSentryProguardMappingsFullRelease
-          -x lintVitalPlaystoreRelease -x lintVitalAnalyzePlaystoreRelease
-          -x uploadSentryProguardMappingsPlaystoreRelease
           --stacktrace
 
       - name: Publish release for Obtainium
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # the full edition (plugins, in-app trailers and updates) is the main download; the Play
-          # Store edition is kept as a backup
+          # the full edition (plugins, in-app trailers and updates) is the main download
           cp "$(ls app/build/outputs/apk/full/release/*universal*.apk | head -1)" nuvio-sift.apk
-          cp "$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)" playstore-backup-nuvio-sift.apk
           tag="sift-${{ github.run_number }}"
-          gh release create "$tag" nuvio-sift.apk playstore-backup-nuvio-sift.apk \
+          gh release create "$tag" nuvio-sift.apk \
             --target "$GITHUB_SHA" --latest \
             --title "Nuvio Sift build ${{ github.run_number }}" \
             --notes "$(git log -1 --pretty=%B)"
@@ -113,10 +110,23 @@ jobs:
           gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^sift-' | tail -n +6 | \
             xargs -r -I{} gh release delete {} --cleanup-tag -y
 
+      - name: Build Play Store edition (backup)
+        # Added to the release afterwards; a failure here never holds up the main download.
+        continue-on-error: true
+        env:
+          SIFT_BUILD: ${{ github.run_number }}
+          SIFT_COMMIT: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./gradlew --stop || true
+          ./gradlew --build-cache :app:assemblePlaystoreRelease \
+            -x lintVitalPlaystoreRelease -x lintVitalAnalyzePlaystoreRelease \
+            -x uploadSentryProguardMappingsPlaystoreRelease --stacktrace
+          cp "$(ls app/build/outputs/apk/playstore/release/*universal*.apk | head -1)" playstore-backup-nuvio-sift.apk
+          gh release upload "sift-${{ github.run_number }}" playstore-backup-nuvio-sift.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: nuvio-sift-apk
-          path: |
-            nuvio-sift.apk
-            playstore-backup-nuvio-sift.apk
+          path: nuvio-sift.apk
           if-no-files-found: error
