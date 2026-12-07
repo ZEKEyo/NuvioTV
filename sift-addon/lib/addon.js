@@ -103,7 +103,7 @@ async function cleanFile(cfg, srcB64, variant) {
   if (!r.ok) throw Object.assign(new Error('upstream ' + r.status), { status: 502 });
   const buf = Buffer.from(await r.arrayBuffer());
   let text = new TextDecoder('utf-8').decode(buf);
-  if ((text.match(/�/g) || []).length > 5) text = new TextDecoder('windows-1252').decode(buf);
+  if ((text.match(/\uFFFD/g) || []).length > 5) text = new TextDecoder('windows-1252').decode(buf);
   return cleanSubtitles(text, { ...cfg, muteOnly: variant === 'mute' }).srt;
 }
 
