@@ -257,7 +257,12 @@ internal class SiftListener(
         return words.mapIndexed { index, (seconds, text) ->
             val start = segment.startUs + (seconds * 1_000_000.0).toLong()
             val nextStart = words.getOrNull(index + 1)?.let { segment.startUs + (it.first * 1_000_000.0).toLong() }
-            val end = minOf(nextStart ?: segEndUs, start + MAX_WORD_US, segEndUs).coerceAtLeast(start + 80_000L)
+            // The recognizer gives start times only. The next word's time stamp tends to land a
+            // little after that word really begins, so end this word a bit before it, and no later
+            // than a typical spoken length for its letters, so muting stops before the next word.
+            val beforeNext = nextStart?.let { it - NEXT_WORD_GUARD_US } ?: segEndUs
+            val typical = start + TYPICAL_WORD_BASE_US + text.count(Char::isLetter) * TYPICAL_WORD_PER_LETTER_US
+            val end = minOf(beforeNext, typical, start + MAX_WORD_US, segEndUs).coerceAtLeast(start + 80_000L)
             HeardWord(start, end, text)
         }
     }
@@ -310,6 +315,9 @@ internal class SiftListener(
         const val TAG = "Sift"
         const val MAX_PENDING = 24
         const val MAX_WORD_US = 700_000L
+        const val NEXT_WORD_GUARD_US = 60_000L
+        const val TYPICAL_WORD_BASE_US = 150_000L
+        const val TYPICAL_WORD_PER_LETTER_US = 55_000L
         const val RECOGNIZER_THREADS = 1
         const val STARVED_WAIT_MS = 4_000
         /** Speech starting within this much of the playhead is transcribed first. */

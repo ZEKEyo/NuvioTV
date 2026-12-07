@@ -29,6 +29,11 @@ public final class SiftEngine {
     private volatile boolean listening = true;
     private volatile boolean listenAll = false;
     private volatile long padUs = 120_000L;
+    /**
+     * Padding after a heard word. Small: the word's end is already placed just before the next
+     * word starts, and more padding here cuts into the next word.
+     */
+    static final long TAIL_PAD_US = 30_000L;
 
     private List<CleanCue> flagged = Collections.emptyList();
     private boolean[] resolved = new boolean[0];
@@ -157,7 +162,7 @@ public final class SiftEngine {
                 last = Math.max(last, w.endUs);
                 lastHeardEndUs = Math.max(lastHeardEndUs, w.endUs);
                 if (matcher.isSwearWord(w.text)) {
-                    schedule.add(w.startUs - padUs, w.endUs + padUs);
+                    schedule.add(w.startUs - padUs, w.endUs + TAIL_PAD_US);
                     heardSwears++;
                     log("heard swear " + clock(w.startUs) + "-" + clock(w.endUs) + " \"" + matcher.censor(w.text) + "\"");
                 }
@@ -199,7 +204,7 @@ public final class SiftEngine {
         if (listening) {
             List<long[]> spans = WordLocator.locate(c.text, c.startUs, c.endUs, heardList(), matcher);
             if (spans != null && !spans.isEmpty()) {
-                for (long[] s : spans) schedule.add(s[0] - padUs, s[1] + padUs);
+                for (long[] s : spans) schedule.add(s[0] - padUs, s[1] + TAIL_PAD_US);
                 resolved[i] = true;
                 located++;
                 log("placed " + describe(spans) + " in line " + clock(c.startUs) + " \"" + matcher.censor(c.text) + "\"");
@@ -269,8 +274,8 @@ public final class SiftEngine {
                 if (spans != null && !spans.isEmpty()) {
                     boolean anyAhead = false;
                     for (long[] s : spans) {
-                        schedule.add(s[0] - padUs, s[1] + padUs);
-                        anyAhead |= s[1] + padUs > playheadUs;
+                        schedule.add(s[0] - padUs, s[1] + TAIL_PAD_US);
+                        anyAhead |= s[1] + TAIL_PAD_US > playheadUs;
                     }
                     located++;
                     log("placed " + describe(spans) + " in shown line \"" + matcher.censor(plain) + "\"");
