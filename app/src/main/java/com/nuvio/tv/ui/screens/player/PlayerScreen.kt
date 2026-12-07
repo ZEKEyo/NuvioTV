@@ -1641,11 +1641,12 @@ fun PlayerScreen(
 
         // Nuvio Sift: quiet dubtitle search meter, under the clock's corner.
         com.nuvio.tv.ui.screens.player.dubtitle.DubtitleMeter(
-            hidden = uiState.showSubtitleOverlay || uiState.error != null || uiState.showLoadingOverlay,
+            // Stays up through the controls and the subtitle list until the search is done.
+            hidden = uiState.error != null || uiState.showLoadingOverlay,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(end = 28.dp, top = 72.dp)
-                .zIndex(2.1f)
+                .zIndex(2.7f)
         )
 
         // Controls overlay

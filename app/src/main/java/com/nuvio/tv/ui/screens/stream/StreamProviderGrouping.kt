@@ -18,11 +18,21 @@ private val ENGLISH_SUB_HINT = Regex(
     RegexOption.IGNORE_CASE
 )
 
+// Streaming-service web rips of dubs (Hulu, Funimation, Netflix...) usually carry the service's
+// English closed captions inside the file: a dubtitle that already fits the file.
+private val CAPTIONED_WEB_RIP = Regex(
+    "\\b(hulu|hu|funi(mation)?|amzn|nf|netflix|dsnp|hidive|hidi)\\b.*web|web.*\\b(hulu|funi(mation)?|amzn|nf|netflix|dsnp|hidive)\\b|\\b(cc|sdh)\\b",
+    RegexOption.IGNORE_CASE
+)
+
 internal fun siftDubScore(stream: Stream): Int {
     val text = listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename)
         .joinToString(" ")
     if (!DUB_HINT.containsMatchIn(text)) return 0
-    return if (ENGLISH_SUB_HINT.containsMatchIn(text)) 2 else 1
+    var score = 1
+    if (ENGLISH_SUB_HINT.containsMatchIn(text)) score += 1
+    if (CAPTIONED_WEB_RIP.containsMatchIn(text)) score += 2
+    return score
 }
 
 internal fun groupStreamsByProvider(streams: List<Stream>): List<Stream> =

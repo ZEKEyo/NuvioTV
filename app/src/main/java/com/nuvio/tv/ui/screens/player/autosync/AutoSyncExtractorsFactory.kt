@@ -82,6 +82,9 @@ private class ObservingExtractorOutput(
     override fun seekMap(seekMap: SeekMap) = delegate.seekMap(seekMap)
 }
 
+private val TAGS = Regex("\\{[^}]*\\}|<[^>]*>")
+private val WHITESPACE = Regex("\\s+")
+
 private class ObservingTextTrackOutput(
     private val delegate: TrackOutput,
     private val sourceKey: String,
@@ -154,7 +157,27 @@ private class ObservingTextTrackOutput(
                 return
             }
         }
+        // Nuvio Sift: subtitles passed through raw (ASS/SSA kept for libass, SRT, WebVTT) still have
+        // readable text, which dubtitle scoring needs; the timing-only record above had none.
+        val rawMime = currentFormat?.sampleMimeType
+        if ((rawMime == MimeTypes.TEXT_SSA || rawMime == MimeTypes.APPLICATION_SUBRIP || rawMime == MimeTypes.TEXT_VTT) &&
+            sampleStart >= start && sampleStart + size <= end
+        ) {
+            val raw = String(buffered, sampleStart, size, Charsets.UTF_8)
+            val text = if (rawMime == MimeTypes.TEXT_SSA) assDialogueText(raw) else raw
+            record(timeUs, C.TIME_UNSET, text.replace(TAGS, " ").replace(WHITESPACE, " ").trim())
+            return
+        }
         record(timeUs, C.TIME_UNSET, "")
+    }
+
+    /** An ASS sample in Matroska is "ReadOrder,Layer,Style,Name,MarginL,MarginR,MarginV,Effect,Text". */
+    private fun assDialogueText(sample: String): String {
+        var commas = 0
+        for (i in sample.indices) {
+            if (sample[i] == ',' && ++commas == 8) return sample.substring(i + 1).replace("\\N", " ").replace("\\n", " ")
+        }
+        return sample
     }
 
     private fun record(startUs: Long, endUs: Long, text: String) {

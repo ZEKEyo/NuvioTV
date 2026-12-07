@@ -1025,7 +1025,7 @@ internal class AudioSubtitleSyncController(
         DubtitleMemory.remember(appContext, contentKey, scores)
         val ranked = scores.entries.sortedByDescending { rank(it.key, it.value) }
         dubLog(
-            "dubtitles: ${ranked.first().value.heardWords} words heard; " +
+            "dubtitles: ${ranked.first().value.heardWords} words heard, ${embeddedEnglishTracks().size} built-in English tracks; " +
                 ranked.take(5).joinToString { "${labelOf(it.key)}=${it.value}" }
         )
         // Only a subtitle in the player's own list can be switched to.
