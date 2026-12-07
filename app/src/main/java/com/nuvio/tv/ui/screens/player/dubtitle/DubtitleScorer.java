@@ -55,7 +55,7 @@ public final class DubtitleScorer {
 
     /** Splits subtitle cues into words, spreading each cue's words evenly over its time. */
     public static List<Word> cueWords(long startMs, long endMs, String text, List<Word> into) {
-        String[] parts = text.replaceAll("<[^>]*>|\\{[^}]*}", " ").split("[\\s\\-—]+");
+        String[] parts = text.replaceAll("<[^>]*>|\\{[^}]*\\}", " ").split("[\\s\\-—]+");
         List<String> words = new ArrayList<>();
         for (String p : parts) { String n = normalize(p); if (!n.isEmpty()) words.add(n); }
         long dur = Math.max(1, endMs - startMs);
