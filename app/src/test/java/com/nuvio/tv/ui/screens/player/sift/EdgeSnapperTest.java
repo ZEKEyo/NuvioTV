@@ -37,4 +37,14 @@ public class EdgeSnapperTest {
         assertEquals(400_000L, r[0]);
         assertEquals(700_000L, r[1]);
     }
+
+    @Test
+    public void silenceInsideTheWordIsNotTakenForTheEnd() {
+        int rate = 16000;
+        // "fuck" 0.30-0.52, its own stop closure 0.52-0.58, "ing" 0.58-0.75, gap, next word 0.80-1.0
+        float[] s = speech(rate, new double[][]{{0, 0.25}, {0.30, 0.52}, {0.58, 0.75}, {0.80, 1.0}}, 1.0);
+        long seg = 0;
+        long[] r = EdgeSnapper.snap(s, rate, seg, 300_000, 700_000, 80_000, 800_000, 300_000 + 400_000);
+        assertTrue("end " + r[1], r[1] >= 700_000);
+    }
 }

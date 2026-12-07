@@ -273,9 +273,11 @@ internal class SiftListener(
             if (engine.matcher().isSwearWord(text)) {
                 // Swears only: move the edges onto the quiet gaps between words in the audio itself.
                 val prevEnd = words.getOrNull(index - 1)?.let { segment.startUs + (it.first * 1_000_000.0).toLong() + 80_000L }
+                // A swear lasts at least most of its typical length (or up to the next word).
+                val minEnd = minOf(start + (typical - start) * 3 / 4, beforeNext)
                 val snapped = EdgeSnapper.snap(
                     segment.samples, SileroVad.SAMPLE_RATE, segment.startUs, start, end,
-                    prevEnd ?: Long.MIN_VALUE, nextStart ?: Long.MAX_VALUE,
+                    prevEnd ?: Long.MIN_VALUE, nextStart ?: Long.MAX_VALUE, minEnd,
                 )
                 HeardWord(snapped[0], snapped[1], text, snapped[2] == 1L)
             } else {

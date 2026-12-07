@@ -10,6 +10,8 @@ public final class EdgeSnapper {
     /** How far to look for the gap before the word's start / after its end, and into the word. */
     static final long OUTSIDE_US = 220_000L;
     static final long INSIDE_US = 70_000L;
+    /** The start may only move this little into the word: soft first sounds (an "f") are quiet. */
+    static final long START_INSIDE_US = 10_000L;
     /** A gap must be this much quieter than the word itself to count. */
     static final double GAP_RATIO = 0.35;
 
@@ -24,6 +26,15 @@ public final class EdgeSnapper {
      */
     public static long[] snap(float[] samples, int sampleRate, long segStartUs, long startUs, long endUs,
                               long limitStartUs, long limitEndUs) {
+        return snap(samples, sampleRate, segStartUs, startUs, endUs, limitStartUs, limitEndUs, Long.MIN_VALUE);
+    }
+
+    /**
+     * @param minEndUs the mute may not end before this: a word's own short silences (the stop in
+     *     the middle of "fucking") must not be taken for the gap after it
+     */
+    public static long[] snap(float[] samples, int sampleRate, long segStartUs, long startUs, long endUs,
+                              long limitStartUs, long limitEndUs, long minEndUs) {
         int frame = sampleRate * FRAME_MS / 1000;
         int frames = samples.length / frame;
         if (frames < 3 || endUs <= startUs) return new long[]{startUs, endUs, 0};
@@ -46,14 +57,14 @@ public final class EdgeSnapper {
         boolean startFound = false;
         boolean endFound = false;
         int s0 = frameAt(Math.max(startUs - OUTSIDE_US, limitStartUs), segStartUs, frames);
-        int s1 = frameAt(startUs + INSIDE_US, segStartUs, frames);
+        int s1 = frameAt(startUs + START_INSIDE_US, segStartUs, frames);
         int best = quietest(rms, s0, s1);
         if (best >= 0 && rms[best] < level * GAP_RATIO) {
             // Start muting at the end of the quiet frame: the swear begins right after it.
             newStart = segStartUs + (long) (best + 1) * FRAME_MS * 1000L;
             startFound = true;
         }
-        int e0 = frameAt(endUs - INSIDE_US, segStartUs, frames);
+        int e0 = frameAt(Math.max(endUs - INSIDE_US, minEndUs), segStartUs, frames);
         int e1 = frameAt(Math.min(endUs + OUTSIDE_US, limitEndUs), segStartUs, frames);
         best = quietest(rms, e0, e1);
         if (best >= 0 && rms[best] < level * GAP_RATIO) {
