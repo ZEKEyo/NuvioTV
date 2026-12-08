@@ -3,9 +3,11 @@
   <img src="assets/brand/nuvio-sift.png" alt="Nuvio Sift" width="480" />
 
   <p>
-    <a href="https://github.com/NuvioMedia/NuvioTV">Nuvio TV</a> for Android TV / Google TV, with a built-in family filter.
+    <a href="https://github.com/NuvioMedia/NuvioTV">Nuvio TV</a> for Android TV / Google TV, with a built-in family filter and dubtitles.
     <br />
-    It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family.
+    It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family,
+    <br />
+    and finds the English subtitles that match what a dub actually says <em>(dubtitles: early, in progress)</em>.
   </p>
 
   [Download the latest APK](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) · [Sift subtitles addon](https://sift-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
@@ -22,6 +24,20 @@
 - **Catches swears the subtitles leave out** (optional "listen to everything" mode), and works with subtitles turned off.
 - **Private:** speech recognition runs on your TV. No audio leaves your device.
 - **Your account works:** sign in with your normal Nuvio account; your addons, history and sync come with you. It installs as a separate app, **Nuvio Sift**, next to official Nuvio.
+- **Full Nuvio edition:** plugins, in-app trailers and in-app updates (from this fork's releases) are all there.
+
+### Dubtitles (early, in progress)
+
+Watching an English dub, most English subtitles are translations of the original audio and don't match what's said. Sift finds the ones that do:
+
+- **Scores every English subtitle** against the dub: from every subtitle addon you have, the subtitles built into the video file, and other sources' subtitles. The list shows *Dubtitle: matches 91%* / *Subtitle: matches 38%*, with the best match first and marked ★.
+- **Switches and syncs on its own** when one matches 85%+ and clearly beats the subtitle showing (you can always pick another).
+- **Fast start:** samples dialogue from across the episode right after you press play, tries subtitles named like your file first, and remembers each episode's result.
+- **Shows its progress:** a small *Finding dubtitle… 40%* meter in the corner of the player, then *Dubtitle found* or *No dubtitle for this episode*.
+- **Auto-generated dubtitle:** when nothing matches, subtitles written from what the speech model hears (censored like any other).
+- **Dub sources first for anime:** in the source list, Dual Audio / Dub releases of the episode you opened come first, captioned streaming web rips (Hulu, Funimation…) first of all, since they usually carry the dub's own captions inside. Other shows and episodes are never floated.
+
+Still being tuned: how fast the first result arrives, and switching to a built-in dubtitle on its own.
 
 ## Install
 
@@ -35,6 +51,8 @@ You need an Android TV / Google TV device and, for the first install, a PC on th
 3. New versions show up in Obtainium; select **Update** to install them.
 
 **Or install the APK directly:** download `nuvio-sift.apk` from [the latest release](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) and install it with adb (below).
+
+Each release has two files: `nuvio-sift.apk` (the full edition, recommended) and `playstore-backup-nuvio-sift.apk` (the Play Store edition: no plugins, trailers open outside the app). They install over each other, keeping your settings.
 
 ### 2. Set it up
 1. Open **Nuvio Sift** and sign in with the QR code (your Nuvio account), or continue without an account.
@@ -59,7 +77,11 @@ All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **U
 | **Listen for expected swears** | Tells the speech model which swear the subtitle says is coming, so shouted or noisy swears are still caught. Applies from the next video. | On | Moderate (turn off if playback struggles) |
 | **Play it safe in noisy scenes** | When a crowd or loud music hides exactly where the swear is, mutes the whole short line so nothing slips through. Off: mutes a best guess, which keeps more words but can miss. | On | Light |
 | **Double-check mutes** | Listens again to every muted spot with the mute applied: a swear that still comes through gets muted, and a neighbouring word that got cut off is kept. | Off | **Very heavy**: doubles the speech work; can fall behind in swear-heavy films on 2–3 GB devices |
-| **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first. | 3 | Light |
+| **Give Sift a head start** | After you press play, skip or seek, waits up to 8 s so Sift has heard the next few lines and swears right after a jump are caught. Adds that wait every time you move around. | Off | Light (but adds waiting) |
+| **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first; dubtitles always show. | 3 | Light |
+| **Find dubtitles** | With English audio, scores every English subtitle against what's said and labels them *Dubtitle: matches X%*. Needs the English speech model. While it searches (up to 90 s), Listen to everything and Double-check mutes pause. | On | Moderate (first minute of a video) |
+| **Auto-switch to best dubtitle** | Switches to a subtitle that matches the dub at 85%+ and clearly beats the one showing, and fixes its timing. | On | Light |
+| **Prefer English dub sources for anime** | Lists the opened episode's Dual Audio / Dub sources first in the source list. Only changes the order. | On | Light |
 
 **Weaker devices** (2 GB of RAM or less): keep **Listen to everything** and **Double-check mutes** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
 
@@ -84,7 +106,7 @@ Open **https://sift-nuvio.vercel.app/configure**, choose your options, copy the 
 Everything builds on GitHub; you don't need Android Studio.
 1. **Fork** this repository.
 2. In your fork, open **Actions** and enable workflows.
-3. Push any change to `dev` (or open **Actions → Build Sift APK → Run workflow**). In about 20 minutes, the APK appears under **Releases**.
+3. Push any change to `dev` (or open **Actions → Build Sift APK → Run workflow**). In about 25 minutes, the APK appears under **Releases** (the Play Store backup follows a few minutes later).
 4. Point Obtainium at your fork's URL instead.
 
 Notes:
@@ -103,7 +125,7 @@ Notes:
 
 - [ ] **Better muting accuracy** in fast, dense dialogue (tuning with real playback logs; in progress)
 - [ ] **Pre-buffer to storage** for huge files, so playback can get minutes ahead without using RAM
-- [ ] **Dubtitle matching** for dubbed anime and shows: score every English subtitle against the dub audio, auto-sync it, and float the best match to the top of the subtitle list, highlighted, as *Dubtitle: matches 94%* (with an *auto-generated dubtitle* option when none match well). Uses stream and subtitle file names as hints.
+- [ ] **Dubtitles** (in the app, early): faster first result, switching to a built-in dubtitle on its own, and an opt-in shared result so the next viewer of an episode gets its dubtitle instantly
 - [ ] **Scene filter** for nudity and sex scenes: skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary. Uses community skip files (MovieContentFilter, VideoSkip), subtitle cues, and optionally visual detection.
 - [ ] **Sift server addon**, so the official Nuvio apps (including iPhone) can use the filter through an addon URL
 - [ ] **Windows version**, built on Nuvio Desktop
@@ -116,6 +138,8 @@ The decision logic is plain Java with unit tests in `app/src/main/java/com/nuvio
 - `WordLocator`: aligns a subtitle line's words with the words heard, to find when each swear is actually spoken, even if the recognizer mishears it.
 - `SiftEngine`: decides what to mute and when (exact word, or a fallback), and logs every decision (`adb logcat -s Sift`).
 - `PcmMuter` / `MuteBufferRouter`: silence the audio sample-accurately in ExoPlayer's audio output.
+- `DubtitleScorer` (`player/dubtitle/`): scores a subtitle against heard words by offset voting, and finds its timing offset.
+- `SourceEpisodeMatcher` (`stream/`): reads a source's names to tell whether it's the opened show and episode.
 
 The Android side (`SiftListener.kt`, `SiftAudio.kt`, `PlayerRuntimeControllerSift.kt`) reuses Nuvio's audio-sync pieces: the look-ahead audio copy, the Silero voice detector, and the on-device sherpa-onnx recognizer.
 
