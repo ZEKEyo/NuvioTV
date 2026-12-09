@@ -24,7 +24,7 @@ function homePage(origin) {
 <h2>Get Sift</h2>
 <table>
 ${row('Android TV / Google TV', 'Available', '<a class="btn" href="https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest">Download APK</a> · <a href="https://github.com/ZEKEyo/NuvioTV-Sift#install">Install guide</a>')}
-${row('iPhone / iPad', '<span class="soon">In development: first build coming soon</span>', '<a href="https://github.com/ZEKEyo/NuvioMobile-Sift">Follow along</a>')}
+${row('iPhone / iPad', '<span class="soon">Early test builds</span>', '<a class="btn" href="https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest">Download IPA</a> · SideStore / AltStore source: <code>https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json</code>')}
 ${row('Apple TV', '<span class="soon">Planned</span>', '')}
 ${row('Any Nuvio app or Stremio', 'Available', `<a class="btn" href="${origin}/configure">Add the Sift subtitles addon</a>`)}
 </table>

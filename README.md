@@ -25,7 +25,7 @@ This page is the home of Sift on every platform. Each app is built from its own 
 | Platform | Status | Download | Updates | Code |
 |---|---|---|---|---|
 | **Android TV / Google TV** | Available | [`nuvio-sift.apk`](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) ([install guide](#install)) | [Obtainium](#1-install-the-app) | this repository |
-| **iPhone / iPad** | In development: first build coming soon | Sideload with SideStore, AltStore, LiveContainer or Sideloadly | SideStore / AltStore source (link here once the first build is out) | [NuvioMobile-Sift](https://github.com/ZEKEyo/NuvioMobile-Sift) |
+| **iPhone / iPad** | Early test builds (Sift features coming build by build) | [`nuvio-sift.ipa`](https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest), sideload with LiveContainer, SideStore, AltStore or Sideloadly | SideStore / AltStore source: `https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json` | [NuvioMobile-Sift](https://github.com/ZEKEyo/NuvioMobile-Sift) |
 | **Apple TV** | Planned (looking for a tester with an Apple TV) | | | |
 | **Any Nuvio app or Stremio** | Available | [Sift subtitles addon](#optional-the-sift-subtitles-addon): censored subtitles, no muting | Automatic | [`sift-addon/`](./sift-addon) |
 
