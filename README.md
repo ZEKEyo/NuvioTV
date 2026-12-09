@@ -3,7 +3,7 @@
   <img src="assets/brand/nuvio-sift.png" alt="Nuvio Sift" width="480" />
 
   <p>
-    <a href="https://github.com/NuvioMedia/NuvioTV">Nuvio TV</a> for Android TV / Google TV, with a built-in family filter and dubtitles.
+    <a href="https://nuvio.tv">Nuvio</a> with a built-in family filter and dubtitles, for Android TV / Google TV, with iPhone and Apple TV on the way.
     <br />
     It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family,
     <br />
@@ -12,11 +12,22 @@
 
   **[Profanity filter](#1-profanity-filter) · [Dubtitles](#2-dubtitles-early-in-progress) · [Scene skipping (planned)](#3-scene-skipping-planned) · [Extras](#extra-features)**
 
-  [Download the latest APK](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) · [Sift subtitles addon](https://sift-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
+  [Get Sift](#get-sift) · [Sift website](https://sift-nuvio.vercel.app) · [Sift subtitles addon](https://sift-nuvio.vercel.app/configure) · [Original Nuvio](https://nuvio.tv)
 
 </div>
 
 > This is an unofficial community fork. It is not made or supported by the Nuvio team. Please report problems with Sift here, not to Nuvio.
+
+## Get Sift
+
+This page is the home of Sift on every platform. Each app is built from its own fork of the official Nuvio app, so it can keep taking Nuvio's updates.
+
+| Platform | Status | Download | Updates | Code |
+|---|---|---|---|---|
+| **Android TV / Google TV** | Available | [`nuvio-sift.apk`](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) ([install guide](#install)) | [Obtainium](#1-install-the-app) | this repository |
+| **iPhone / iPad** | In development: first build coming soon | Sideload with SideStore, AltStore, LiveContainer or Sideloadly | SideStore / AltStore source (link here once the first build is out) | [NuvioMobile-Sift](https://github.com/ZEKEyo/NuvioMobile-Sift) |
+| **Apple TV** | Planned (looking for a tester with an Apple TV) | | | |
+| **Any Nuvio app or Stremio** | Available | [Sift subtitles addon](#optional-the-sift-subtitles-addon): censored subtitles, no muting | Automatic | [`sift-addon/`](./sift-addon) |
 
 ## Flagship features
 
