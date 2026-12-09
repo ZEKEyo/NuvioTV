@@ -1,6 +1,7 @@
 // Sift – Stremio/Nuvio subtitles addon. Zero dependencies; Node 18+.
 const { cleanSubtitles } = require('./clean.js');
 const { configurePage } = require('./configure.js');
+const { homePage } = require('./home.js');
 
 const VERSION = '1.0.0';
 const UPSTREAM = 'https://opensubtitles-v3.strem.io';
@@ -134,6 +135,7 @@ async function handler(req, res) {
     if (!cfg) return send(res, 400, { error: 'bad config' });
     const base = origin + (cfgSeg ? '/' + cfgSeg : '');
 
+    if (!parts.length && !cfgSeg) return send(res, 200, homePage(origin), 'text/html; charset=utf-8', 'public, max-age=600');
     if (!parts.length || parts[0] === 'configure') return send(res, 200, configurePage(cfg, origin), 'text/html; charset=utf-8', 'no-cache');
     if (parts[0] === 'manifest.json') return send(res, 200, manifest(cfg), undefined, 'public, max-age=3600');
     if (parts[0] === 'subtitles' && parts.length >= 3) {
