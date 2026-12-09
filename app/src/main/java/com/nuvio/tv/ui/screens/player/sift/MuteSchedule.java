@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.screens.player.sift;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,10 +15,13 @@ import java.util.TreeMap;
  * be replaced by the exact placement once the audio has been heard, and dropped after a seek.
  */
 public final class MuteSchedule {
+    private static final long[] EMPTY_RANGES = new long[0];
+
     private final Map<String, List<long[]>> sources = new HashMap<>();
     /** Ranges kept audible even inside a mute (a word the double-check found was cut off). */
     private final Map<String, long[]> allowed = new HashMap<>();
-    private TreeMap<Long, Long> merged = new TreeMap<>();
+    /** Lock-free sorted flat pairs [start0, end0, start1, end1, ...] for the real-time audio thread. */
+    private volatile long[] flatRanges = EMPTY_RANGES;
     private long anonymous = 0;
     private volatile long version = 0;
 
@@ -66,7 +70,17 @@ public final class MuteSchedule {
         }
         if (e != Long.MIN_VALUE) m.put(s, e);
         for (long[] a : allowed.values()) m = subtract(m, a[0], a[1]);
-        merged = m;
+        if (m.isEmpty()) {
+            flatRanges = EMPTY_RANGES;
+        } else {
+            long[] flat = new long[m.size() * 2];
+            int idx = 0;
+            for (Map.Entry<Long, Long> entry : m.entrySet()) {
+                flat[idx++] = entry.getKey();
+                flat[idx++] = entry.getValue();
+            }
+            flatRanges = flat;
+        }
         version++;
     }
 
@@ -81,20 +95,45 @@ public final class MuteSchedule {
         return out;
     }
 
-    public synchronized boolean isMuted(long timeUs) {
-        Map.Entry<Long, Long> e = merged.floorEntry(timeUs);
-        return e != null && timeUs < e.getValue();
+    /** Lock-free check on the real-time audio thread. */
+    public boolean isMuted(long timeUs) {
+        long[] r = flatRanges;
+        int n = r.length >> 1;
+        if (n == 0) return false;
+        int lo = 0, hi = n - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1;
+            long s = r[mid << 1];
+            if (timeUs < s) {
+                hi = mid - 1;
+            } else if (timeUs >= r[(mid << 1) + 1]) {
+                lo = mid + 1;
+            } else {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /** Muted ranges that overlap [fromUs, toUs), clipped to it. */
-    public synchronized List<long[]> overlapping(long fromUs, long toUs) {
-        List<long[]> out = new ArrayList<>();
-        Map.Entry<Long, Long> first = merged.floorEntry(fromUs);
-        Long key = first != null && first.getValue() > fromUs ? first.getKey() : merged.ceilingKey(fromUs);
-        while (key != null && key < toUs) {
-            long end = merged.get(key);
-            if (end > fromUs) out.add(new long[]{Math.max(fromUs, key), Math.min(toUs, end)});
-            key = merged.higherKey(key);
+    /** Muted ranges that overlap [fromUs, toUs), clipped to it. Lock-free and zero-alloc when empty. */
+    public List<long[]> overlapping(long fromUs, long toUs) {
+        long[] r = flatRanges;
+        int n = r.length >> 1;
+        if (n == 0 || toUs <= fromUs) return Collections.emptyList();
+        // Binary search for first range whose end > fromUs
+        int lo = 0, hi = n;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (r[(mid << 1) + 1] <= fromUs) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo >= n || r[lo << 1] >= toUs) return Collections.emptyList();
+        List<long[]> out = new ArrayList<>(2);
+        for (int i = lo; i < n; i++) {
+            long s = r[i << 1];
+            if (s >= toUs) break;
+            long e = r[(i << 1) + 1];
+            if (e > fromUs) out.add(new long[]{Math.max(fromUs, s), Math.min(toUs, e)});
         }
         return out;
     }
@@ -102,12 +141,12 @@ public final class MuteSchedule {
     public synchronized void clear() {
         sources.clear();
         allowed.clear();
-        merged = new TreeMap<>();
+        flatRanges = EMPTY_RANGES;
         version++;
     }
 
-    public synchronized int size() {
-        return merged.size();
+    public int size() {
+        return flatRanges.length >> 1;
     }
 
     public long version() {

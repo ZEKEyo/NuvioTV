@@ -110,6 +110,7 @@ public final class SiftEngine {
             }
             List<CleanCue> f = new ArrayList<>();
             for (CleanCue c : cues) if (matcher.contains(c.text) || !c.markerSpans.isEmpty()) f.add(c);
+            f.sort((a, b) -> Long.compare(a.startUs, b.startUs));
             clearLineMutes();
             flagged = f;
             resolved = new boolean[f.size()];
@@ -131,7 +132,8 @@ public final class SiftEngine {
             if (listenAll || !cuesKnown) return true;
             for (int i = 0; i < flagged.size(); i++) {
                 CleanCue c = flagged.get(i);
-                if (!resolved[i] && c.startUs - 1_500_000L < endUs && c.endUs + 1_500_000L > startUs) return true;
+                if (c.startUs - 1_500_000L >= endUs) break;
+                if (!resolved[i] && c.endUs + 1_500_000L > startUs) return true;
             }
             return false;
         }
@@ -147,7 +149,8 @@ public final class SiftEngine {
             if (listenAll || !cuesKnown) return true;
             for (int i = 0; i < flagged.size(); i++) {
                 CleanCue c = flagged.get(i);
-                if (!resolved[i] && c.startUs - 3_000_000L < timeUs && c.endUs + 2_000_000L > timeUs) return true;
+                if (c.startUs - 3_000_000L >= timeUs) break;
+                if (!resolved[i] && c.endUs + 2_000_000L > timeUs) return true;
             }
             return false;
         }
@@ -158,7 +161,8 @@ public final class SiftEngine {
         synchronized (lock) {
             for (int i = 0; i < flagged.size(); i++) {
                 CleanCue c = flagged.get(i);
-                if (!resolved[i] && c.startUs - 1_000_000L < endUs && c.endUs + 1_000_000L > startUs) return true;
+                if (c.startUs - 1_000_000L >= endUs) break;
+                if (!resolved[i] && c.endUs + 1_000_000L > startUs) return true;
             }
             return false;
         }
@@ -278,8 +282,9 @@ public final class SiftEngine {
             for (int i = 0; i < flagged.size(); i++) {
                 if (resolved[i]) continue;
                 CleanCue c = flagged.get(i);
+                if (c.startUs - playheadUs > DECISION_LEAD_US) break;
                 if (c.endUs < playheadUs) { resolved[i] = true; continue; }
-                if (!guessed[i] && c.startUs - playheadUs <= DECISION_LEAD_US) resolve(i, true);
+                if (!guessed[i]) resolve(i, true);
             }
             Long cut = heard.lowerKey(playheadUs - KEEP_HEARD_US);
             if (cut != null) heard.headMap(cut, true).clear();

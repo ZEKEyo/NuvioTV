@@ -46,9 +46,11 @@ public final class ProfanityMatcher {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     }
 
+    private static final ProfanityMatcher STANDARD = new ProfanityMatcher(false, true, true, false);
+
     /** Default filter: moderate + strong. */
     public static ProfanityMatcher standard() {
-        return new ProfanityMatcher(false, true, true, false);
+        return STANDARD;
     }
 
     private static String toPattern(String w) {
