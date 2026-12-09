@@ -71,10 +71,10 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
   - Repo settings writes and release edits were refused.
 
 ## Current state (2026-12-09)
-- **Android TV: `sift-18` is building/latest on `dev`** (nothing unpushed; `dev` matches `origin/dev`). Since `sift-17` it added:
+- **Android TV: `sift-18` is the latest release** (built and succeeded on `dev`; nothing unpushed). Since `sift-17` it added:
   - Repo cleanup: removed tracked Kotlin compiler crash logs (`.kotlin/errors/*`) and stray compiled `org/libtorrent4j/swig/byte_vector.class`; added `*.class` to `.gitignore`.
   - Sift audio & engine speedups: lock-free zero-alloc `MuteSchedule` (`volatile long[]` binary search on the audio thread), cached `ProfanityMatcher.standard()` singleton, and sorted early-exit scans in `SiftEngine`.
-- **iPhone: `ios-sift-5` is building/latest on `cmp-rewrite`** in `NuvioMobile-Sift`. Since `ios-sift-4` it added:
+- **iPhone: `ios-sift-6` is building/latest on `cmp-rewrite`** in `NuvioMobile-Sift` (`ios-sift-5` failed on a missing Kotlin/Native import `platform.Foundation.firstMatchInString`, fixed in `ios-sift-6`). Since `ios-sift-4` it added:
   - Native iOS `NSRegularExpression` fix for the stream badge stack-overflow crash + fast whitespace normalization.
   - **iPhone Sift step 1:** Remove Profanity setting (Settings + in-player panel), pre-censored addon subtitles, and line-by-line censored embedded subtitles (including ASS/SSA).
   - Target bundle IDs fixed in `project.pbxproj` (`com.nuvio.app.sift$(TEAM_ID)`), plus SwiftPM & native dependency caching in CI.
@@ -82,7 +82,7 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
 - **The README** is the hub: flagship features, a Get Sift table (Android TV, iPhone test builds, Apple TV planned, addon), extra features and a planned list.
 
 ## Next priorities, in order
-1. **Test `ios-sift-5` on iPhone:** verify playback and Remove Profanity censoring (addon + embedded subtitles), and fix anything found.
+1. **Test `ios-sift-6` on iPhone:** verify playback and Remove Profanity censoring (addon + embedded subtitles), and fix anything found.
 2. **iPhone Sift, step 2:** muting. Whole-line first, then word-exact using the English speech model already in NuvioMobile's iOS `audiosync`.
 3. **iPhone Sift, step 3:** dubtitles and Last used.
 4. **Deeper cleanup & optimization pass** across both `NuvioTV-Sift` and `NuvioMobile-Sift`.
