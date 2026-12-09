@@ -10,23 +10,25 @@
     and finds the English subtitles that match what a dub actually says <em>(dubtitles: early, in progress)</em>.
   </p>
 
+  **[Profanity filter](#1-profanity-filter) · [Dubtitles](#2-dubtitles-early-in-progress) · [Scene skipping (planned)](#3-scene-skipping-planned) · [Extras](#extra-features)**
+
   [Download the latest APK](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) · [Sift subtitles addon](https://sift-nuvio.vercel.app/configure) · [Original Nuvio](https://github.com/NuvioMedia/NuvioTV)
 
 </div>
 
 > This is an unofficial community fork. It is not made or supported by the Nuvio team. Please report problems with Sift here, not to Nuvio.
 
-## What it does
+## Flagship features
+
+### 1. Profanity filter
 
 - **Censors subtitles:** swear words in any subtitle (built-in tracks, addon subtitles, or the Sift addon) show as `****`.
 - **Mutes only the swear word:** the app listens to the audio a few seconds ahead of playback, recognizes the speech on the TV itself, and silences just the word, with a short fade so there's no click.
 - **Never lets a swear slip through:** if a swear can't be placed exactly, the line around it is muted instead.
 - **Catches swears the subtitles leave out** (optional "listen to everything" mode), and works with subtitles turned off.
 - **Private:** speech recognition runs on your TV. No audio leaves your device.
-- **Your account works:** sign in with your normal Nuvio account; your addons, history and sync come with you. It installs as a separate app, **Nuvio Sift**, next to official Nuvio.
-- **Full Nuvio edition:** plugins, in-app trailers and in-app updates (from this fork's releases) are all there.
 
-### Dubtitles (early, in progress)
+### 2. Dubtitles *(early, in progress)*
 
 Watching an English dub, most English subtitles are translations of the original audio and don't match what's said. Sift finds the ones that do:
 
@@ -34,10 +36,23 @@ Watching an English dub, most English subtitles are translations of the original
 - **Switches and syncs on its own** when one matches 85%+ and clearly beats the subtitle showing (you can always pick another).
 - **Fast start:** samples dialogue from across the episode right after you press play, tries subtitles named like your file first, and remembers each episode's result.
 - **Shows its progress:** a small *Finding dubtitle… 40%* meter in the corner of the player, then *Dubtitle found* or *No dubtitle for this episode*.
-- **Auto-generated dubtitle:** when nothing matches, subtitles written from what the speech model hears (censored like any other).
+- **Auto-generated dubtitle:** when nothing matches, subtitles written live from what the speech model hears (censored like any other).
 - **Dub sources first for anime:** in the source list, Dual Audio / Dub releases of the episode you opened come first, captioned streaming web rips (Hulu, Funimation…) first of all, since they usually carry the dub's own captions inside. Other shows and episodes are never floated.
 
-Still being tuned: how fast the first result arrives, and switching to a built-in dubtitle on its own.
+Still being tuned: how fast the first result arrives, and switching to a built-in dubtitle on its own. Planned: **dual subtitles**, e.g. the dubtitle together with a *Signs & Songs* track so on-screen Japanese text is still translated.
+
+### 3. Scene skipping *(planned)*
+
+Skip or black out nudity and sex scenes, with a Skip button, the dialogue you'd miss shown on screen, and optionally a short summary. Scene times from community skip files (MovieContentFilter, VideoSkip) and subtitle cues, optionally on-device visual detection.
+
+## Extra features
+
+- **Your account works:** sign in with your normal Nuvio account; your addons, history and sync come with you. It installs as a separate app, **Nuvio Sift**, next to official Nuvio.
+- **Full Nuvio edition:** plugins, in-app trailers and in-app updates (from this fork's releases) are all there.
+- **Version info** in **Settings → About**: the Nuvio version it's based on and the Sift build.
+- **Subtitles per addon:** cap how many subtitles each addon lists per language; the badge shows *20 of 75*.
+- **Head start (optional):** after a seek, waits a few seconds so the filter has heard what's next.
+- *Planned:* a **Last used** tag on the source you played last, and playback tuning for big files on budget boxes (Onn 4K and similar).
 
 ## Install
 
@@ -126,7 +141,10 @@ Notes:
 - [ ] **Better muting accuracy** in fast, dense dialogue (tuning with real playback logs; in progress)
 - [ ] **Pre-buffer to storage** for huge files, so playback can get minutes ahead without using RAM
 - [ ] **Dubtitles** (in the app, early): faster first result, switching to a built-in dubtitle on its own, and an opt-in shared result so the next viewer of an episode gets its dubtitle instantly
-- [ ] **Scene filter** for nudity and sex scenes: skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary. Uses community skip files (MovieContentFilter, VideoSkip), subtitle cues, and optionally visual detection.
+- [ ] **Dual subtitles**: two subtitle tracks at once, e.g. the (auto-generated) dubtitle plus a Signs & Songs track
+- [ ] **Last used** tag on the source you played last for each title
+- [ ] **Smoother playback of huge files on budget boxes** (Onn 4K Plus and similar), learning from other Nuvio forks
+- [ ] **Scene skipping** for nudity and sex scenes (flagship feature 3): skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary
 - [ ] **Sift server addon**, so the official Nuvio apps (including iPhone) can use the filter through an addon URL
 - [ ] **Windows version**, built on Nuvio Desktop
 - [ ] **Contribute Sift to official Nuvio**
