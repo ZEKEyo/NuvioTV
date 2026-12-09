@@ -48,8 +48,10 @@ public final class SourceEpisodeMatcher {
         String title = showTitle == null ? "" : showTitle.toLowerCase(Locale.ROOT);
 
         // Another show in the same franchise: "Naruto Shippuden" when "Naruto" is wanted.
-        for (String marker : SEQUEL_MARKERS) {
-            if (!title.contains(marker) && containsWord(t, marker)) return MISMATCH;
+        if (!title.isEmpty()) {
+            for (String marker : SEQUEL_MARKERS) {
+                if (!title.contains(marker) && containsWord(t, marker)) return MISMATCH;
+            }
         }
         if (episode == null) return UNKNOWN;
 

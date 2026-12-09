@@ -1943,6 +1943,14 @@ fun PlayerRuntimeController.onEvent(
             selectAutoDubtitle(event.subtitle)
         } else {
             com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
+            // Nuvio Sift: remembered so the next episode lists a subtitle like it first.
+            com.nuvio.tv.core.sift.SiftLastUsed.rememberSubtitle(
+                context,
+                com.nuvio.tv.core.sift.SiftLastUsed.currentShowKey,
+                event.subtitle.addonName,
+                siftSubtitleText(event.subtitle),
+                event.subtitle.lang
+            )
             logSwitchTrace(
                 stage = "event-select-subtitle-addon",
                 message = "addonId=${event.subtitle.id} addonLang=${event.subtitle.lang} addonName=${event.subtitle.addonName}"

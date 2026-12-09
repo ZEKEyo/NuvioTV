@@ -111,6 +111,7 @@ internal fun PlaybackSubtitlesSection(
                 setSiftDubtitles(true)
                 setSiftDubtitleAutoSwitch(true)
                 setSiftPreferDubSources(true)
+                setSiftLastUsed(true)
             }
         },
         enabled = enabled
@@ -208,6 +209,15 @@ internal fun PlaybackSubtitlesSection(
             "Recommended: on.",
         checked = style.siftPreferDubSources,
         onToggle = { onUpdate { setSiftPreferDubSources(!style.siftPreferDubSources) } },
+        enabled = enabled
+    )
+    SettingsToggleRow(
+        title = "Remember last used source and subtitle (Nuvio Sift)",
+        subtitle = "For each show, the release you played last (same addon, release group and quality) and " +
+            "the subtitle you picked are listed first on the next episode, marked \"Last used\". " +
+            "Recommended: on.",
+        checked = style.siftLastUsed,
+        onToggle = { onUpdate { setSiftLastUsed(!style.siftLastUsed) } },
         enabled = enabled
     )
 

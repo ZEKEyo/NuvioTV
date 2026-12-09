@@ -85,6 +85,9 @@ internal fun PlayerRuntimeController.startSift() {
 private fun PlayerRuntimeController.siftTick() {
     val style = currentPlayerSettingsForReport.subtitleStyle
     com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled = style.siftDubtitles
+    com.nuvio.tv.core.sift.SiftLastUsed.enabled = style.siftLastUsed
+    com.nuvio.tv.core.sift.SiftLastUsed.currentShowKey =
+        contentId?.takeIf { it.isNotBlank() } ?: com.nuvio.tv.core.sift.LastUsedMatcher.showKey(videoId)
     com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.autoSwitch = style.siftDubtitleAutoSwitch
     if (siftDubtitleSource !== siftEngine) {
         val engine = siftEngine
@@ -418,3 +421,9 @@ internal fun Cue.isSiftMarkerOnly(): Boolean {
 
 internal fun List<Cue>.withoutSiftMarkerOnly(): List<Cue> =
     if (none { it.isSiftMarkerOnly() }) this else filterNot { it.isSiftMarkerOnly() }
+
+
+/** Nuvio Sift: what identifies a subtitle across episodes (its name and file name). */
+internal fun siftSubtitleText(subtitle: com.nuvio.tv.domain.model.Subtitle): String =
+    listOfNotNull(subtitle.label, subtitle.id, subtitle.url.substringAfterLast('/').substringBefore('?'))
+        .joinToString("\n")

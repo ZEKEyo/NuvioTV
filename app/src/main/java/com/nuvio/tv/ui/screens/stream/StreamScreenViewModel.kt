@@ -347,6 +347,7 @@ class StreamScreenViewModel @Inject constructor(
         when (event) {
             is StreamScreenEvent.OnAddonFilterSelected -> filterByAddon(event.addonName)
             is StreamScreenEvent.OnStreamSelected -> {
+                rememberLastUsedSource(event.stream)
                 usenetSelectionStarted = true
                 cancelStreamsLoad()
             }
@@ -358,6 +359,7 @@ class StreamScreenViewModel @Inject constructor(
                     return
                 }
                 autoPlayHandledForSession = true
+                _uiState.value.autoPlayStream?.let(::rememberLastUsedSource)
                 directAutoPlayFlowEnabledForSession = false
                 // Don't dismiss overlay if external player is active - it should
                 // stay visible until user returns from external player.
@@ -440,6 +442,8 @@ class StreamScreenViewModel @Inject constructor(
             siftWantedTitle = contentName?.takeIf { it.isNotBlank() } ?: title
             // Anime ids number episodes per entry, so a season in a file name can't be trusted against them.
             siftWantedSeason = if (isAnimeTitle()) null else season
+            com.nuvio.tv.core.sift.SiftLastUsed.enabled = playerSettings.subtitleStyle.siftLastUsed
+            siftLastUsedSource = com.nuvio.tv.core.sift.SiftLastUsed.source(context, siftShowKey())
             siftWantedEpisode = episode ?: videoId.substringAfterLast(':', "").toIntOrNull()?.takeIf { videoId.count { it == ':' } >= 1 && contentType != "movie" }
             if (manualSelection) {
                 directAutoPlayModeInitializedForSession = true
@@ -1103,6 +1107,14 @@ class StreamScreenViewModel @Inject constructor(
             ensureActive()
             streamLoadCompleted = true
         }
+    }
+
+    /** Nuvio Sift: the show (or film) this is, for remembering its last used source. */
+    private fun siftShowKey(): String? =
+        contentId?.takeIf { it.isNotBlank() } ?: com.nuvio.tv.core.sift.LastUsedMatcher.showKey(videoId)
+
+    private fun rememberLastUsedSource(stream: com.nuvio.tv.domain.model.Stream) {
+        com.nuvio.tv.core.sift.SiftLastUsed.rememberSource(context, siftShowKey(), stream.addonName, siftStreamText(stream))
     }
 
     /** Nuvio Sift: anime ids (Kitsu, MAL, AniList), the anime type, or an "Anime" genre. */

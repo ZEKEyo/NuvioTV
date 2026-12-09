@@ -170,6 +170,8 @@ data class SubtitleStyleSettings(
     val siftHeadStart: Boolean = false,
     /** Sift: list anime sources that look like English dubs (Dual Audio, Dub) first. */
     val siftPreferDubSources: Boolean = true,
+    /** Sift: list the source and subtitle used last for the show first, marked "Last used". */
+    val siftLastUsed: Boolean = true,
     /** Sift: score English subtitles against the dub's audio and label dubtitles. */
     val siftDubtitles: Boolean = true,
     /** Sift: switch to a near-perfect dubtitle on its own. */
@@ -816,6 +818,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val siftVerifyMutesKey = booleanPreferencesKey("sift_verify_mutes")
     private val siftHeadStartKey = booleanPreferencesKey("sift_head_start")
     private val siftPreferDubSourcesKey = booleanPreferencesKey("sift_prefer_dub_sources")
+    private val siftLastUsedKey = booleanPreferencesKey("sift_last_used")
     private val siftDubtitlesKey = booleanPreferencesKey("sift_dubtitles")
     private val siftDubtitleAutoSwitchKey = booleanPreferencesKey("sift_dubtitle_auto_switch")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
@@ -1307,6 +1310,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
                         siftHeadStart = prefs[siftHeadStartKey] ?: false,
                         siftPreferDubSources = prefs[siftPreferDubSourcesKey] ?: true,
+                        siftLastUsed = prefs[siftLastUsedKey] ?: true,
                         siftDubtitles = prefs[siftDubtitlesKey] ?: true,
                         siftDubtitleAutoSwitch = prefs[siftDubtitleAutoSwitchKey] ?: true,
                         size = prefs[subtitleSizeKey] ?: 100,
@@ -2109,6 +2113,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) {
         store().edit { prefs -> prefs[siftDubtitleAutoSwitchKey] = enabled }
+    }
+
+    suspend fun setSiftLastUsed(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftLastUsedKey] = enabled }
     }
 
     suspend fun setSiftPreferDubSources(enabled: Boolean) {

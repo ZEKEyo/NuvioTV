@@ -45,7 +45,31 @@ internal fun siftDubScore(stream: Stream): Int {
     return score
 }
 
-internal fun groupStreamsByProvider(streams: List<Stream>): List<Stream> =
+/** Nuvio Sift: the source used last for this show; the most alike one is listed first, "Last used". */
+@Volatile internal var siftLastUsedSource: com.nuvio.tv.core.sift.SiftLastUsed.Entry? = null
+@Volatile internal var siftLastUsedStream: Stream? = null
+
+internal fun siftStreamText(stream: Stream): String =
+    listOfNotNull(stream.name, stream.title, stream.description, stream.behaviorHints?.filename).joinToString("\n")
+
+internal fun groupStreamsByProvider(streams: List<Stream>): List<Stream> {
+    val grouped = groupStreamsByProviderInOrder(streams)
+    val last = siftLastUsedSource ?: return grouped.also { siftLastUsedStream = null }
+    val best = grouped
+        .filter {
+            SourceEpisodeMatcher.match(siftStreamText(it), siftWantedTitle, siftWantedSeason, siftWantedEpisode) !=
+                SourceEpisodeMatcher.MISMATCH
+        }
+        .maxByOrNull { com.nuvio.tv.core.sift.LastUsedMatcher.score(last.addon, last.text, it.addonName, siftStreamText(it)) }
+        ?.takeIf {
+            com.nuvio.tv.core.sift.LastUsedMatcher.score(last.addon, last.text, it.addonName, siftStreamText(it)) >=
+                com.nuvio.tv.core.sift.LastUsedMatcher.SAME
+        }
+    siftLastUsedStream = best
+    return if (best == null) grouped else listOf(best) + (grouped - best)
+}
+
+private fun groupStreamsByProviderInOrder(streams: List<Stream>): List<Stream> =
     (if (siftPreferDubStreams) streams.sortedByDescending(::siftDubScore) else streams)
         .groupBy { it.addonName }.values.flatMap { addonStreams ->
         addonStreams.groupBy { it.pluginSourceName?.takeIf(String::isNotBlank) ?: it.addonName }

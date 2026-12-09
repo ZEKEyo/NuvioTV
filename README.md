@@ -52,7 +52,8 @@ Skip or black out nudity and sex scenes, with a Skip button, the dialogue you'd 
 - **Version info** in **Settings → About**: the Nuvio version it's based on and the Sift build.
 - **Subtitles per addon:** cap how many subtitles each addon lists per language; the badge shows *20 of 75*.
 - **Head start (optional):** after a seek, waits a few seconds so the filter has heard what's next.
-- *Planned:* a **Last used** tag on the source you played last, and playback tuning for big files on budget boxes (Onn 4K and similar).
+- **Last used, episode to episode:** the release you played last for a show (same addon, release group and quality) and the subtitle you picked are listed first on the next episode, marked *★ Last used*, so every episode plays from the same source.
+- *Planned:* playback tuning for big files on budget boxes (Onn 4K and similar).
 
 ## Install
 
@@ -96,6 +97,7 @@ All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **U
 | **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first; dubtitles always show. | 3 | Light |
 | **Find dubtitles** | With English audio, scores every English subtitle against what's said and labels them *Dubtitle: matches X%*. Needs the English speech model. While it searches (up to 90 s), Listen to everything and Double-check mutes pause. | On | Moderate (first minute of a video) |
 | **Auto-switch to best dubtitle** | Switches to a subtitle that matches the dub at 85%+ and clearly beats the one showing, and fixes its timing. | On | Light |
+| **Remember last used source and subtitle** | For each show, lists the release and subtitle you used last first on the next episode, marked *Last used*. | On | Light |
 | **Prefer English dub sources for anime** | Lists the opened episode's Dual Audio / Dub sources first in the source list. Only changes the order. | On | Light |
 
 **Weaker devices** (2 GB of RAM or less): keep **Listen to everything** and **Double-check mutes** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
@@ -142,7 +144,6 @@ Notes:
 - [ ] **Pre-buffer to storage** for huge files, so playback can get minutes ahead without using RAM
 - [ ] **Dubtitles** (in the app, early): faster first result, switching to a built-in dubtitle on its own, and an opt-in shared result so the next viewer of an episode gets its dubtitle instantly
 - [ ] **Dual subtitles**: two subtitle tracks at once, e.g. the (auto-generated) dubtitle plus a Signs & Songs track
-- [ ] **Last used** tag on the source you played last for each title
 - [ ] **Smoother playback of huge files on budget boxes** (Onn 4K Plus and similar), learning from other Nuvio forks
 - [ ] **Scene skipping** for nudity and sex scenes (flagship feature 3): skip or black out flagged scenes with a Skip button, show the dialogue you missed, and optionally a short summary
 - [ ] **Sift server addon**, so the official Nuvio apps (including iPhone) can use the filter through an addon URL
