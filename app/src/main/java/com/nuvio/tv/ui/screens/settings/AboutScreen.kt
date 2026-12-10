@@ -139,9 +139,9 @@ fun AboutSettingsContent(
                                 textAlign = TextAlign.Center
                             )
 
-                            // Nuvio Sift: which fork build this is, for comparing logs and reports.
+                            // Nuvio Sift: creator credit & fork build version for comparing logs and reports.
                             Text(
-                                text = "Nuvio Sift fork of Nuvio ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})\n" +
+                                text = "Nuvio Sift by ZEKEyo · Fork of Nuvio ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})\n" +
                                     "Sift version: build ${BuildConfig.SIFT_BUILD} · ${BuildConfig.SIFT_COMMIT.take(7)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = NuvioTheme.colors.TextSecondary,

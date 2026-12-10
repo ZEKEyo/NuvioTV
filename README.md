@@ -3,11 +3,11 @@
   <img src="assets/brand/nuvio-sift.png" alt="Nuvio Sift" width="480" />
 
   <p>
-    <a href="https://nuvio.tv">Nuvio</a> with a built-in family filter and dubtitles, for Android TV / Google TV, with iPhone and Apple TV on the way.
+    <a href="https://nuvio.tv">Nuvio</a> with a built-in family profanity filter and Dubtitles, for Android TV / Google TV and iPhone — by <strong>ZEKEyo</strong>.
     <br />
-    It censors swear words in any subtitle and mutes just the swear word in the audio, so you can watch with family,
+    It censors profanity in any subtitle and mutes only the profanity word in the audio, so you can watch with family,
     <br />
-    and finds the English subtitles that match what a dub actually says <em>(dubtitles: early, in progress)</em>.
+    and finds the English subtitles that match what a dub actually says.
   </p>
 
   **[Profanity filter](#1-profanity-filter) · [Dubtitles](#2-dubtitles-early-in-progress) · [Scene skipping (planned)](#3-scene-skipping-planned) · [Extras](#extra-features)**
@@ -25,7 +25,7 @@ This page is the home of Sift on every platform. Each app is built from its own 
 | Platform | Status | Download | Updates | Code |
 |---|---|---|---|---|
 | **Android TV / Google TV** | Available | [`nuvio-sift.apk`](https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest) ([install guide](#install)) | [Obtainium](#1-install-the-app) | this repository |
-| **iPhone / iPad** | Early test builds (Sift features coming build by build) | [`nuvio-sift.ipa`](https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest), sideload with LiveContainer, SideStore, AltStore or Sideloadly | SideStore / AltStore source: `https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json` | [NuvioMobile-Sift](https://github.com/ZEKEyo/NuvioMobile-Sift) |
+| **iPhone / iPad** | Available (full feature parity) | [`nuvio-sift.ipa`](https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest), sideload with LiveContainer, SideStore, AltStore or Sideloadly | SideStore / AltStore source: `https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json` | [NuvioMobile-Sift](https://github.com/ZEKEyo/NuvioMobile-Sift) |
 | **Apple TV** | Planned (looking for a tester with an Apple TV) | | | |
 | **Any Nuvio app or Stremio** | Available | [Sift subtitles addon](#optional-the-sift-subtitles-addon): censored subtitles, no muting | Automatic | [`sift-addon/`](./sift-addon) |
 
@@ -33,11 +33,12 @@ This page is the home of Sift on every platform. Each app is built from its own 
 
 ### 1. Profanity filter
 
-- **Censors subtitles:** swear words in any subtitle (built-in tracks, addon subtitles, or the Sift addon) show as `****`.
-- **Mutes only the swear word:** the app listens to the audio a few seconds ahead of playback, recognizes the speech on the TV itself, and silences just the word, with a short fade so there's no click.
-- **Never lets a swear slip through:** if a swear can't be placed exactly, the line around it is muted instead.
-- **Catches swears the subtitles leave out** (optional "listen to everything" mode), and works with subtitles turned off.
-- **Private:** speech recognition runs on your TV. No audio leaves your device.
+- **Censors subtitles:** profanity in any subtitle (built-in tracks, addon subtitles, or the Sift addon) shows as `****`.
+- **Mutes only the profanity word:** the app listens to the audio a few seconds ahead of playback, recognizes the speech on the TV itself, and silences just the word, with a short fade so there's no click.
+- **Never lets profanity slip through:** if a word can't be placed exactly, the line around it is muted instead.
+- **Catches profanity the subtitles leave out** (optional "listen to everything" mode), and works with subtitles turned off.
+- **Disable profanity filter for anime (optional):** turns off profanity censoring and muting on anime while keeping AudioSync and Dubtitles active.
+- **Private:** speech recognition runs on your device. No audio leaves your device.
 
 ### 2. Dubtitles *(early, in progress)*
 
@@ -61,7 +62,7 @@ Skip or black out nudity and sex scenes, with a Skip button, the dialogue you'd 
 - **Your account works:** sign in with your normal Nuvio account; your addons, history and sync come with you. It installs as a separate app, **Nuvio Sift**, next to official Nuvio.
 - **Full Nuvio edition:** plugins, in-app trailers and in-app updates (from this fork's releases) are all there.
 - **Version info** in **Settings → About**: the Nuvio version it's based on and the Sift build.
-- **Subtitles per addon:** cap how many subtitles each addon lists per language; the badge shows *20 of 75*.
+- **Subtitles per addon & wrong-episode filtering:** cap how many subtitles each addon lists per language (badge shows *25/50*), hide presumed-incorrect episode subtitles with a quick toggle, and float Sift subtitles to the top when profanity filtering is on.
 - **Head start (optional):** after a seek, waits a few seconds so the filter has heard what's next.
 - **Last used, episode to episode:** the release you played last for a show (same addon, release group and quality) and the subtitle you picked are listed first on the next episode, marked *★ Last used*, so every episode plays from the same source.
 - *Planned:* playback tuning for big files on budget boxes (Onn 4K and similar).
@@ -83,35 +84,38 @@ Each release has two files: `nuvio-sift.apk` (the full edition, recommended) and
 
 ### 2. Set it up
 1. Open **Nuvio Sift** and sign in with the QR code (your Nuvio account), or continue without an account.
-2. Go to **Settings → Playback → Subtitles**:
-   - Turn on **Auto Sync Subtitles** and **Sync subtitles to audio**, then select **English speech model → Download** (about 74 MB, one time). This is the model Sift listens with.
-   - Under **Remove Profanity (Nuvio Sift)**, select **Use recommended settings**.
-3. Optional, for the best results: add the [Sift subtitles addon](#optional-the-sift-subtitles-addon) and pick a **Sift** subtitle when you play something.
+2. Go to **Settings → Playback → Subtitles** and turn on **Auto Sync Subtitles** and **Sync subtitles to audio**, then select **English speech model → Download** (about 74 MB, one time).
+3. Go to **Settings → Nuvio Sift** and select **Use recommended settings**.
+4. Optional, for the best results: add the [Sift subtitles addon](#optional-the-sift-subtitles-addon) and pick a **Sift** subtitle when you play something.
 
 The **Remove Profanity** switch is also in the player's subtitle style panel.
 
 ## Settings added by Nuvio Sift
 
-All are in **Settings → Playback → Subtitles**, marked **(Nuvio Sift)**. **Use recommended settings** sets them all to the recommended value at once.
+All Sift controls live in one unified **Settings → Nuvio Sift** tab divided into **Quick Setup**, **Profanity Filter**, **Dubtitles & Subtitles**, **Sources & Memory**, and **Diagnostics**. **Use recommended settings** sets them all to the recommended value at once.
 
 <p><img src="assets/screenshots/sift-settings-1.png" width="49%" alt="Sift settings, part 1" /> <img src="assets/screenshots/sift-settings-2.png" width="49%" alt="Sift settings, part 2" /></p>
 
 | Setting | What it does | Recommended | Load |
 |---|---|---|---|
-| **Remove Profanity** | Shows swear words in any subtitle as `****` and mutes them in the audio. On its own it mutes the whole subtitle line. | On | Light |
-| **Listen to the audio** | Listens a few seconds ahead, on the TV itself, and mutes only the swear word instead of the whole line. Needs the English speech model. | On | Moderate |
-| **Listen to everything** | Transcribes all dialogue, so it also mutes swears the subtitles leave out and works with subtitles turned off. | Off (on only if you need it) | **Heavy**: may stutter on 2 GB devices |
-| **Listen for expected swears** | Tells the speech model which swear the subtitle says is coming, so shouted or noisy swears are still caught. Applies from the next video. | On | Moderate (turn off if playback struggles) |
-| **Play it safe in noisy scenes** | When a crowd or loud music hides exactly where the swear is, mutes the whole short line so nothing slips through. Off: mutes a best guess, which keeps more words but can miss. | On | Light |
-| **Double-check mutes** | Listens again to every muted spot with the mute applied: a swear that still comes through gets muted, and a neighbouring word that got cut off is kept. | Off | **Very heavy**: doubles the speech work; can fall behind in swear-heavy films on 2–3 GB devices |
-| **Give Sift a head start** | After you press play, skip or seek, waits up to 8 s so Sift has heard the next few lines and swears right after a jump are caught. Adds that wait every time you move around. | Off | Light (but adds waiting) |
-| **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in subtitles always show; Sift's are listed first; dubtitles always show. | 3 | Light |
-| **Find dubtitles** | With English audio, scores every English subtitle against what's said and labels them *Dubtitle: matches X%*. Needs the English speech model. While it searches (up to 90 s), Listen to everything and Double-check mutes pause. | On | Moderate (first minute of a video) |
+| **Remove Profanity** | Shows profanity in any subtitle as `****` and mutes it in the audio. On its own it mutes the whole subtitle line. | On | Light |
+| **Listen to the audio** | Listens a few seconds ahead, on the TV itself, and mutes only the profanity word instead of the whole line. Needs the English speech model. | On | Moderate |
+| **Listen to everything** | Transcribes all dialogue, so it also mutes profanity the subtitles leave out and works with subtitles turned off. | Off (on only if you need it) | **Heavy**: may stutter on 2 GB devices |
+| **Listen for expected profanity** | Tells the speech model which profanity the subtitle says is coming, so shouted or noisy words are still caught. Applies from the next video. | On | Moderate (turn off if playback struggles) |
+| **Play it safe in noisy scenes** | When a crowd or loud music hides exactly where profanity lands, mutes the whole short line so nothing slips through. Off: mutes a best guess, which keeps more words but can miss. | On | Light |
+| **Double-check mutes** | Listens again to every muted spot with the mute applied: profanity that still comes through gets muted, and a neighbouring word that got cut off is kept. | Off | **Very heavy**: doubles the speech work; can fall behind in profanity-heavy films on 2–3 GB devices |
+| **Give Sift a head start** | After you press play, skip or seek, waits up to 8 s so Sift has heard the next few lines and profanity right after a jump is caught. Adds that wait every time you move around. | Off | Light (but adds waiting) |
+| **Disable profanity filter for anime** | Turns off profanity censoring and muting on anime while keeping AudioSync and Dubtitles active. | Optional | Light |
+| **Find dubtitles** | With English audio, scores every English subtitle against what's said and labels them *Dubtitle: X%*. Needs the English speech model. | On | Moderate (first minute of a video) |
+| **Only match dubtitles on anime** | Skips dubtitle hunting and the corner progress meter on live-action movies and non-anime shows. | On | Light |
 | **Auto-switch to best dubtitle** | Switches to a subtitle that matches the dub at 85%+ and clearly beats the one showing, and fixes its timing. | On | Light |
-| **Remember last used source and subtitle** | For each show, lists the release and subtitle you used last first on the next episode, marked *Last used*. | On | Light |
+| **Subtitles per addon** | How many subtitles each addon may list per language (1–10 or All), best first. Built-in, Sift, Last used, and matched dubtitles always show. | 3 | Light |
+| **Show presumed incorrect subtitles** | Off by default: hides addon subtitles whose episode or season does not appear to match the playing episode. | Off | Light |
 | **Prefer English dub sources for anime** | Lists the opened episode's Dual Audio / Dub sources first in the source list. Only changes the order. | On | Light |
+| **Remember last used source and subtitle** | For each show, lists the release and subtitle you used last first on the next episode, marked *Last used*. | On | Light |
+| **Copy Sift diagnostics** | Copies recent audio tracks, anime detection, dubtitle scores, and filter state to the clipboard. | — | None |
 
-**Weaker devices** (2 GB of RAM or less): keep **Listen to everything** and **Double-check mutes** off. If playback still stutters, turn off **Listen for expected swears**, then **Listen to the audio** (whole lines are muted instead).
+**Weaker devices** (2 GB of RAM or less): keep **Listen to everything** and **Double-check mutes** off. If playback still stutters, turn off **Listen for expected profanity**, then **Listen to the audio** (whole lines are muted instead).
 
 **Large 4K files on Wi-Fi:** see [Known issues](#known-issues) for buffer settings that help.
 

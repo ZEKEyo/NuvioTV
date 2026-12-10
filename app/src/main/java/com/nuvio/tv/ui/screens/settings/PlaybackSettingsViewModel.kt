@@ -330,7 +330,13 @@ class PlaybackSettingsViewModel @Inject constructor(
 
     suspend fun setSiftDubtitles(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitles(enabled)
 
+    suspend fun setSiftDubtitlesAnimeOnly(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitlesAnimeOnly(enabled)
+
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) = playerSettingsDataStore.setSiftDubtitleAutoSwitch(enabled)
+
+    suspend fun setSiftDisableProfanityForAnime(enabled: Boolean) = playerSettingsDataStore.setSiftDisableProfanityForAnime(enabled)
+
+    suspend fun setSiftShowPresumedIncorrectSubtitles(enabled: Boolean) = playerSettingsDataStore.setSiftShowPresumedIncorrectSubtitles(enabled)
 
     suspend fun setSubtitleSize(size: Int) {
         playerSettingsDataStore.setSubtitleSize(size)

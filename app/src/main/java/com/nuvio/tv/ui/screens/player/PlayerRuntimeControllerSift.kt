@@ -84,7 +84,33 @@ internal fun PlayerRuntimeController.startSift() {
 
 private fun PlayerRuntimeController.siftTick() {
     val style = currentPlayerSettingsForReport.subtitleStyle
-    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled = style.siftDubtitles
+    val uiSnapshot = _uiState.value
+    val audioLangs = uiSnapshot.audioTracks.mapNotNull { it.language?.takeIf { l -> l.isNotBlank() } }
+    val streamText = listOfNotNull(currentFilename, uiSnapshot.currentStreamName).joinToString(" ")
+    val isAnime = com.nuvio.tv.core.sift.SiftContentClassifier.isAnime(
+        contentType = contentType,
+        videoId = videoId,
+        parentMetaId = contentId,
+        streamText = streamText,
+        audioLanguages = audioLangs,
+    )
+    if (com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.isAnimeContent != isAnime) {
+        com.nuvio.tv.core.sift.SiftDiagnostics.record(
+            "Session",
+            "isAnime=$isAnime (type=${contentType ?: "-"}, id=${videoId ?: contentId ?: "-"}, tracks=${audioLangs.joinToString(",")})",
+        )
+    }
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.isAnimeContent = isAnime
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.showTitle = contentName?.takeIf { it.isNotBlank() }
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.season = currentSeason
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.episode = currentEpisode
+    val dubtitlesAllowed = style.effectiveDubtitles(isAnime)
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled = dubtitlesAllowed
+    if (!dubtitlesAllowed) {
+        com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting = false
+        com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.publishMeter(null)
+        com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.publishProgress(null)
+    }
     com.nuvio.tv.core.sift.SiftLastUsed.enabled = style.siftLastUsed
     com.nuvio.tv.core.sift.SiftLastUsed.currentShowKey =
         contentId?.takeIf { it.isNotBlank() } ?: com.nuvio.tv.core.sift.LastUsedMatcher.showKey(videoId)
@@ -96,7 +122,7 @@ private fun PlayerRuntimeController.siftTick() {
             engine.heardBetween(0L, Long.MAX_VALUE).map { it.startUs / 1_000L to it.text }
         }
     }
-    if (!style.cleanSwears) {
+    if (!style.effectiveCleanProfanity(isAnime)) {
         com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.siftListening = false
         if (SiftDisplay.censor || siftListener != null || siftCueKey != null) stopSift()
         return

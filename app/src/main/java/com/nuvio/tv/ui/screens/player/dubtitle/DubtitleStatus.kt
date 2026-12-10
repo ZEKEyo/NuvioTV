@@ -47,7 +47,10 @@ internal object DubtitleStatus {
 
     /** The playing file's name and episode number, to try subtitles made for it first. */
     @Volatile var sourceName: String? = null
+    @Volatile var showTitle: String? = null
+    @Volatile var season: Int? = null
     @Volatile var episode: Int? = null
+    @Volatile var isAnimeContent: Boolean = false
 
     private val NUMBER = Regex("\\d+")
     private val TOKEN = Regex("[a-z0-9]{3,}")

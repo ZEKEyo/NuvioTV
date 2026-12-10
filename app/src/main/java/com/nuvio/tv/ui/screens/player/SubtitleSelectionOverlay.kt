@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -131,6 +132,15 @@ internal fun SubtitleSelectionOverlay(
     val sessionIsLoadingAddons = isLoadingAddons
     // Nuvio Sift dubtitles: scores as they stood when the list opened, so it doesn't reshuffle under the cursor.
     val sessionDubtitleScores = remember(visible) { com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.scores.value }
+    val profanityFilterActive = subtitleStyle.effectiveCleanProfanity(
+        com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.isAnimeContent
+    )
+    var showPresumedIncorrect by remember(visible, subtitleStyle.siftShowPresumedIncorrectSubtitles) {
+        mutableStateOf(subtitleStyle.siftShowPresumedIncorrectSubtitles)
+    }
+    val activeShowTitle = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.showTitle
+    val activeSeason = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.season
+    val activeEpisode = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.episode
     // Nuvio Sift: the subtitle picked last for this show; one like it is listed first, "Last used".
     val overlayContext = androidx.compose.ui.platform.LocalContext.current
     val lastUsedSubtitle = remember(visible) {
@@ -143,7 +153,7 @@ internal fun SubtitleSelectionOverlay(
             selectedAddonSubtitle = sessionSelectedAddonSubtitle
         )
     }
-    val languageItems = remember(visible, sessionAddonSubtitles) {
+    val languageItems = remember(visible, sessionAddonSubtitles, showPresumedIncorrect, activeShowTitle, activeSeason, activeEpisode) {
         buildSubtitleLanguageRailItems(
             internalTracks = sessionInternalTracks,
             addonSubtitles = sessionAddonSubtitles,
@@ -155,7 +165,11 @@ internal fun SubtitleSelectionOverlay(
             unknownLabel = unknownLabel,
             perAddonLimit = subtitleStyle.subtitlesPerAddon,
             alwaysShownUrls = sessionDubtitleScores
-                .filterValues { it.percent >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT }.keys
+                .filterValues { it.percent >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT }.keys,
+            filterIncorrect = !showPresumedIncorrect,
+            showTitle = activeShowTitle,
+            season = activeSeason,
+            episode = activeEpisode
         )
     }
     val sessionInitialLanguageKey = remember(visible, languageItems, sessionSelectedSubtitleLanguageKey) {
@@ -187,7 +201,12 @@ internal fun SubtitleSelectionOverlay(
             selectedOptionId = activeSelectedOptionId,
             builtInLabel = builtInLabel,
             forcedLabel = forcedLabel,
-            unknownLabel = unknownLabel
+            unknownLabel = unknownLabel,
+            prioritizeSiftSubtitles = profanityFilterActive,
+            showPresumedIncorrect = showPresumedIncorrect,
+            showTitle = activeShowTitle,
+            season = activeSeason,
+            episode = activeEpisode
         )
     }
 
@@ -197,7 +216,9 @@ internal fun SubtitleSelectionOverlay(
         sessionInitialSelectedOptionId,
         sessionInternalTracks,
         sessionAddonSubtitles,
-        sessionInstalledSubtitleAddonOrder
+        sessionInstalledSubtitleAddonOrder,
+        showPresumedIncorrect,
+        profanityFilterActive
     ) {
         buildSessionOptions(sessionInitialLanguageKey, sessionInitialSelectedOptionId)
     }
@@ -217,13 +238,41 @@ internal fun SubtitleSelectionOverlay(
         selectedOptionId,
         sessionInternalTracks,
         sessionAddonSubtitles,
-        sessionInstalledSubtitleAddonOrder
+        sessionInstalledSubtitleAddonOrder,
+        showPresumedIncorrect,
+        profanityFilterActive
     ) {
         if (selectedLanguageKey == sessionInitialLanguageKey && selectedOptionId == sessionInitialSelectedOptionId) {
             sessionInitialSubtitleOptions
         } else {
             buildSessionOptions(selectedLanguageKey, selectedOptionId)
         }
+    }
+    val hiddenIncorrectCount = remember(
+        selectedLanguageKey,
+        sessionAddonSubtitles,
+        selectedOptionId,
+        sessionDubtitleScores,
+        activeShowTitle,
+        activeSeason,
+        activeEpisode
+    ) {
+        if (selectedLanguageKey == SubtitleOffLanguageKey || activeEpisode == null) {
+            0
+        } else {
+            sessionAddonSubtitles
+                .filter { !it.isStreamProvided && normalizeOverlayLanguageKey(it.lang) == selectedLanguageKey }
+                .distinctBy { addonSubtitleOptionId(it) }
+                .count { sub ->
+                    val pinned = addonSubtitleOptionId(sub) == selectedOptionId ||
+                        sub.isSiftSubtitle() ||
+                        (sessionDubtitleScores[sub.url]?.percent ?: 0) >= com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.DUBTITLE_PERCENT
+                    !pinned && sub.isPresumedIncorrectEpisode(activeShowTitle, activeSeason, activeEpisode)
+                }
+        }
+    }
+    val totalRawLanguageCount = remember(selectedLanguageKey, languageItems) {
+        languageItems.firstOrNull { it.key == selectedLanguageKey }?.count ?: 0
     }
     var lastFocusedLanguageKey by remember(visible) {
         mutableStateOf(sessionInitialLanguageKey.takeIf { key -> languageItems.any { it.key == key } })
@@ -559,6 +608,10 @@ internal fun SubtitleSelectionOverlay(
                     SubtitleOptionsRail(
                         selectedLanguageKey = selectedLanguageKey,
                         options = subtitleOptions,
+                        totalRawCount = totalRawLanguageCount,
+                        hiddenIncorrectCount = hiddenIncorrectCount,
+                        showPresumedIncorrect = showPresumedIncorrect,
+                        onToggleShowPresumedIncorrect = { showPresumedIncorrect = !showPresumedIncorrect },
                         hasAvailableLanguages = languageItems.size > 1,
                         isLoadingAddons = sessionIsLoadingAddons,
                         listState = optionListState,
@@ -727,6 +780,10 @@ private fun SubtitleLanguageRail(
 private fun SubtitleOptionsRail(
     selectedLanguageKey: String,
     options: List<SubtitleOptionRailItem>,
+    totalRawCount: Int = options.size,
+    hiddenIncorrectCount: Int = 0,
+    showPresumedIncorrect: Boolean = false,
+    onToggleShowPresumedIncorrect: () -> Unit = {},
     hasAvailableLanguages: Boolean,
     isLoadingAddons: Boolean,
     listState: LazyListState,
@@ -782,7 +839,36 @@ private fun SubtitleOptionsRail(
         onFocusRequestConsumed()
     }
 
-    RailColumn(width = 300.dp, title = stringResource(R.string.subtitle_dialog_title)) {
+    val railTitle = if (selectedLanguageKey != SubtitleOffLanguageKey && totalRawCount > 0) {
+        "${stringResource(R.string.subtitle_dialog_title)} (${options.size}/$totalRawCount)"
+    } else {
+        stringResource(R.string.subtitle_dialog_title)
+    }
+    RailColumn(width = 300.dp, title = railTitle) {
+        if (hiddenIncorrectCount > 0) {
+            Card(
+                onClick = onToggleShowPresumedIncorrect,
+                modifier = Modifier.fillMaxWidth(),
+                colors = overlayCardColors(selected = false),
+                shape = CardDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md)),
+                border = overlayCardBorder(),
+                scale = CardDefaults.scale(focusedScale = 1f, pressedScale = 1f)
+            ) {
+                Text(
+                    text = if (showPresumedIncorrect) {
+                        "Hide presumed incorrect ($hiddenIncorrectCount)"
+                    } else {
+                        "Show presumed incorrect ($hiddenIncorrectCount)"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NuvioTheme.colors.TextSecondary,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .padding(horizontal = NuvioTheme.spacing.md, vertical = 7.dp)
+                        .basicMarquee(iterations = Int.MAX_VALUE)
+                )
+            }
+        }
         when {
             selectedLanguageKey == SubtitleOffLanguageKey && hasAvailableLanguages -> {
                 OverlayEmptyCard(text = stringResource(R.string.subtitle_none))
@@ -1267,13 +1353,14 @@ private fun SubtitleLanguageCard(
                 style = MaterialTheme.typography.bodyLarge,
                 color = textColor,
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .basicMarquee(iterations = Int.MAX_VALUE)
             )
             if (item.count > 0) {
                 androidx.compose.foundation.layout.Spacer(modifier = Modifier.width(6.dp))
                 CountBadge(
-                    text = if (item.shown < item.count) "${item.shown} of ${item.count}" else item.count.toString(),
+                    text = if (item.shown < item.count) "${item.shown}/${item.count}" else item.count.toString(),
                     selected = isSelected
                 )
             }
@@ -1382,22 +1469,6 @@ private fun SubtitleOptionCard(
                     )
                     item.addonSubtitle?.let { AutoSyncedChip(it.url, item.isSelected) } // AutoSync hook
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = titleColor,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    item.formatBadge?.let { badge ->
-                        SubtitleFormatBadge(label = badge, selected = item.isSelected)
-                    }
-                }
                 if (item.isLastUsed) {
                     Text(
                         text = "★ Last used",
@@ -1411,8 +1482,8 @@ private fun SubtitleOptionCard(
                     Text(
                         text = buildString {
                             if (liveBest) append("★ ")
-                            append(if (isDubtitle) "Dubtitle" else "Subtitle")
-                            append(": matches ").append(percent).append('%')
+                            append(if (isDubtitle) "Dubtitle" else "Match")
+                            append(": ").append(percent).append('%')
                             if (liveBest) append(" · best match")
                         },
                         style = MaterialTheme.typography.bodySmall,
@@ -1423,8 +1494,25 @@ private fun SubtitleOptionCard(
                             else -> metaColor
                         },
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE)
                     )
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = titleColor,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .basicMarquee(iterations = Int.MAX_VALUE)
+                    )
+                    item.formatBadge?.let { badge ->
+                        SubtitleFormatBadge(label = badge, selected = item.isSelected)
+                    }
                 }
                 if (!item.meta.isNullOrBlank()) {
                     Text(
@@ -2088,21 +2176,33 @@ private fun buildSubtitleLanguageRailItems(
     noneLabel: String,
     unknownLabel: String,
     perAddonLimit: Int = 0,
-    alwaysShownUrls: Set<String> = emptySet()
+    alwaysShownUrls: Set<String> = emptySet(),
+    filterIncorrect: Boolean = false,
+    showTitle: String? = null,
+    season: Int? = null,
+    episode: Int? = null
 ): List<SubtitleLanguageRailItem> {
     val counts = linkedMapOf<String, Int>()
     // Sift: what the list will actually show per language once each addon is capped.
     val shownCounts = linkedMapOf<String, Int>()
     val perAddonSeen = mutableMapOf<Pair<String, String>, Int>()
+    var hasBuiltInUnknown = false
     internalTracks.forEach { track ->
         val key = normalizeOverlayLanguageKeyForTrack(track)
+        if (key == SubtitleUnknownLanguageKey) hasBuiltInUnknown = true
         counts[key] = (counts[key] ?: 0) + 1
         shownCounts[key] = (shownCounts[key] ?: 0) + 1
     }
     addonSubtitles.forEach { subtitle ->
         val key = normalizeOverlayLanguageKey(subtitle.lang)
         counts[key] = (counts[key] ?: 0) + 1
-        if (subtitle.url in alwaysShownUrls) {
+        val isAlwaysShown = subtitle.url in alwaysShownUrls || subtitle.isSiftSubtitle()
+        if (filterIncorrect && !subtitle.isStreamProvided && !isAlwaysShown &&
+            subtitle.isPresumedIncorrectEpisode(showTitle, season, episode)
+        ) {
+            return@forEach
+        }
+        if (isAlwaysShown) {
             shownCounts[key] = (shownCounts[key] ?: 0) + 1
             return@forEach
         }
@@ -2123,7 +2223,7 @@ private fun buildSubtitleLanguageRailItems(
         counts.entries.filter { entry ->
             entry.key in preferredKeys ||
                 entry.key == currentLanguageKey ||
-                entry.key == SubtitleUnknownLanguageKey
+                (entry.key == SubtitleUnknownLanguageKey && hasBuiltInUnknown)
         }
     } else {
         counts.entries
@@ -2186,7 +2286,12 @@ private fun buildSubtitleOptionRailItems(
     selectedOptionId: String?,
     builtInLabel: String,
     forcedLabel: String,
-    unknownLabel: String
+    unknownLabel: String,
+    prioritizeSiftSubtitles: Boolean = false,
+    showPresumedIncorrect: Boolean = false,
+    showTitle: String? = null,
+    season: Int? = null,
+    episode: Int? = null
 ): List<SubtitleOptionRailItem> {
     if (selectedLanguageKey == SubtitleOffLanguageKey) return emptyList()
 
@@ -2256,18 +2361,25 @@ private fun buildSubtitleOptionRailItems(
 
     val addonFetchedItems = matchingAddonSubtitles
         .filter { !it.isStreamProvided }
+        .filter { subtitle ->
+            if (showPresumedIncorrect) return@filter true
+            val isPinned = addonSubtitleOptionId(subtitle) == selectedOptionId ||
+                subtitle.url == lastUsedUrl ||
+                subtitle.isSiftSubtitle() ||
+                (percentOf(subtitle) ?: 0) >= dubtitleThreshold
+            isPinned || !subtitle.isPresumedIncorrectEpisode(showTitle, season, episode)
+        }
         .withIndex()
         .sortedWith(
             compareBy(
-                // The best dubtitle first, then Sift's censored subtitles, then other dubtitles,
-                // all right after the built-in ones.
                 { (_, subtitle) ->
                     when {
-                        subtitle.url == bestDubtitleUrl -> 0
-                        subtitle.url == lastUsedUrl -> 1
-                        subtitle.isSiftSubtitle() -> 2
+                        subtitle.url == lastUsedUrl -> 0
+                        prioritizeSiftSubtitles && subtitle.isSiftSubtitle() -> 1
+                        subtitle.url == bestDubtitleUrl -> 2
                         (percentOf(subtitle) ?: 0) >= dubtitleThreshold -> 3
-                        else -> 4
+                        subtitle.isSiftSubtitle() -> 4
+                        else -> 5
                     }
                 },
                 { (_, subtitle) -> -((percentOf(subtitle) ?: 0).takeIf { it >= dubtitleThreshold } ?: 0) },
@@ -2277,14 +2389,13 @@ private fun buildSubtitleOptionRailItems(
         )
         .map { (_, subtitle) -> subtitle }
         .let { ranked ->
-            // Each addon lists at most perAddonLimit subtitles (its first ones), but the one that's
-            // playing is never hidden.
             if (perAddonLimit <= 0) ranked
             else {
                 val shown = mutableMapOf<String, Int>()
                 ranked.filter { subtitle ->
-                    // Dubtitles are always listed and don't use up the addon's places.
-                    if ((percentOf(subtitle) ?: 0) >= dubtitleThreshold) return@filter true
+                    if ((percentOf(subtitle) ?: 0) >= dubtitleThreshold || subtitle.isSiftSubtitle() || subtitle.url == lastUsedUrl) {
+                        return@filter true
+                    }
                     val n = shown.getOrDefault(subtitle.addonName, 0)
                     val keep = n < perAddonLimit || addonSubtitleOptionId(subtitle) == selectedOptionId
                     if (keep) shown[subtitle.addonName] = n + 1
@@ -2294,11 +2405,33 @@ private fun buildSubtitleOptionRailItems(
         }
         .map(::toAddonItem)
 
-    return internalItems + streamProvidedItems + addonFetchedItems
+    val topSiftAndPinned = if (prioritizeSiftSubtitles) {
+        addonFetchedItems.filter { it.isLastUsed || it.addonSubtitle?.isSiftSubtitle() == true }
+    } else {
+        addonFetchedItems.filter { it.isLastUsed }
+    }
+    val topIds = topSiftAndPinned.map { it.id }.toSet()
+    val remainingAddonItems = addonFetchedItems.filterNot { it.id in topIds }
+    return topSiftAndPinned + internalItems + streamProvidedItems + remainingAddonItems
 }
 
 private fun Subtitle.isSiftSubtitle(): Boolean =
-    addonName.equals("Sift", ignoreCase = true) || id.startsWith("sift-")
+    addonName.contains("sift", ignoreCase = true) ||
+        id.startsWith("sift-", ignoreCase = true) ||
+        url.contains("sift-nuvio", ignoreCase = true)
+
+private fun Subtitle.isPresumedIncorrectEpisode(
+    showTitle: String?,
+    season: Int?,
+    episode: Int?
+): Boolean {
+    if (episode == null || isSiftSubtitle()) return false
+    val filePart = url.substringBefore('#').substringBefore('?').substringAfterLast('/')
+        .takeIf { it.any(Char::isLetter) }
+    val text = listOfNotNull(label, id.takeIf { it.any(Char::isLetter) }, filePart).joinToString(" ")
+    return com.nuvio.tv.ui.screens.stream.SourceEpisodeMatcher.match(text, showTitle, season, episode) ==
+        com.nuvio.tv.ui.screens.stream.SourceEpisodeMatcher.MISMATCH
+}
 
 private fun selectedSubtitleLanguageKey(
     internalTracks: List<TrackInfo>,

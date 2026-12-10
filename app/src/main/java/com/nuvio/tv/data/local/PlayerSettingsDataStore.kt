@@ -150,32 +150,38 @@ data class SubtitleStyleSettings(
     val isPreferredLanguageSystemDefault: Boolean = true,
     val secondaryPreferredLanguage: String? = null,
     val useForcedSubtitles: Boolean = true,
-    val showOnlyPreferredLanguages: Boolean = false,
+    val showOnlyPreferredLanguages: Boolean = true,
     val stripSdh: Boolean = true,
-    /** Sift: censor swears in subtitles and mute them in the audio. */
+    /** Sift: censor profanity in subtitles and mute it in the audio. */
     val cleanSwears: Boolean = false,
-    /** Sift: listen to the audio so only the swear word itself is muted (needs the speech model). */
+    /** Sift: listen to the audio so only the profanity word itself is muted (needs the speech model). */
     val cleanSwearsListen: Boolean = true,
-    /** Sift: transcribe all speech, catching swears the subtitles leave out (uses more processing). */
+    /** Sift: transcribe all speech, catching profanity the subtitles leave out (uses more processing). */
     val cleanSwearsListenAll: Boolean = false,
     /** Sift: how many subtitles each addon may list per language (0 = all). Built-in subtitles are always listed. */
     val subtitlesPerAddon: Int = 0,
-    /** Sift: tell the recogniser which swears the subtitles say are coming. */
+    /** Sift: tell the recogniser which profanity the subtitles say is coming. */
     val siftExpectSwears: Boolean = true,
-    /** Sift: in noisy scenes, mute the whole line when the swear can't be pinpointed. */
+    /** Sift: in noisy scenes, mute the whole line when profanity can't be pinpointed. */
     val siftNoisyWholeLine: Boolean = true,
     /** Sift: listen again to each muted spot to fix leaks and cut-off words (heavy). */
     val siftVerifyMutes: Boolean = false,
     /** Sift: hold playback briefly after a start or seek so the recogniser gets ahead. */
     val siftHeadStart: Boolean = false,
+    /** Sift: disable profanity censoring & muting when watching anime (keeps Dubtitles & AudioSync on). */
+    val siftDisableProfanityForAnime: Boolean = false,
     /** Sift: list anime sources that look like English dubs (Dual Audio, Dub) first. */
     val siftPreferDubSources: Boolean = true,
     /** Sift: list the source and subtitle used last for the show first, marked "Last used". */
     val siftLastUsed: Boolean = true,
     /** Sift: score English subtitles against the dub's audio and label dubtitles. */
     val siftDubtitles: Boolean = true,
+    /** Sift: only hunt for dubtitles on anime / dubbed releases. */
+    val siftDubtitlesAnimeOnly: Boolean = true,
     /** Sift: switch to a near-perfect dubtitle on its own. */
     val siftDubtitleAutoSwitch: Boolean = true,
+    /** Sift: show addon subtitles whose episode/season doesn't appear to match the playing episode. */
+    val siftShowPresumedIncorrectSubtitles: Boolean = false,
     val size: Int = 120, // Percentage (50-200)
     val verticalOffset: Int = 5, // Percentage from bottom (-20 to 50)
     val bold: Boolean = false,
@@ -201,6 +207,12 @@ data class SubtitleStyleSettings(
 
     val filtersToPreferredLanguages: Boolean
         get() = showOnlyPreferredLanguages && hasPreferredSubtitleLanguage
+
+    fun effectiveCleanProfanity(isAnime: Boolean): Boolean =
+        cleanSwears && !(siftDisableProfanityForAnime && isAnime)
+
+    fun effectiveDubtitles(isAnime: Boolean): Boolean =
+        siftDubtitles && (!siftDubtitlesAnimeOnly || isAnime)
 
     /**
      * The style to render with: on HDR/Dolby Vision video with the override enabled, the HDR text
@@ -817,10 +829,13 @@ class PlayerSettingsDataStore @Inject constructor(
     private val siftNoisyWholeLineKey = booleanPreferencesKey("sift_noisy_whole_line")
     private val siftVerifyMutesKey = booleanPreferencesKey("sift_verify_mutes")
     private val siftHeadStartKey = booleanPreferencesKey("sift_head_start")
+    private val siftDisableProfanityForAnimeKey = booleanPreferencesKey("sift_disable_profanity_anime")
     private val siftPreferDubSourcesKey = booleanPreferencesKey("sift_prefer_dub_sources")
     private val siftLastUsedKey = booleanPreferencesKey("sift_last_used")
     private val siftDubtitlesKey = booleanPreferencesKey("sift_dubtitles")
+    private val siftDubtitlesAnimeOnlyKey = booleanPreferencesKey("sift_dubtitles_anime_only")
     private val siftDubtitleAutoSwitchKey = booleanPreferencesKey("sift_dubtitle_auto_switch")
+    private val siftShowPresumedIncorrectSubtitlesKey = booleanPreferencesKey("sift_show_presumed_incorrect_subs")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
     private val subtitleBoldKey = booleanPreferencesKey("subtitle_bold")
@@ -1299,7 +1314,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         useForcedSubtitles = (prefs[subtitleUseForcedSubtitlesKey] ?: true) ||
                             prefs[subtitlePreferredLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED ||
                             prefs[subtitleSecondaryLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
-                        showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: false,
+                        showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: true,
                         stripSdh = prefs[subtitleStripSdhKey] ?: false,
                         cleanSwears = prefs[cleanSwearsKey] ?: false,
                         cleanSwearsListen = prefs[cleanSwearsListenKey] ?: true,
@@ -1309,10 +1324,13 @@ class PlayerSettingsDataStore @Inject constructor(
                         siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
                         siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
                         siftHeadStart = prefs[siftHeadStartKey] ?: false,
+                        siftDisableProfanityForAnime = prefs[siftDisableProfanityForAnimeKey] ?: false,
                         siftPreferDubSources = prefs[siftPreferDubSourcesKey] ?: true,
                         siftLastUsed = prefs[siftLastUsedKey] ?: true,
                         siftDubtitles = prefs[siftDubtitlesKey] ?: true,
+                        siftDubtitlesAnimeOnly = prefs[siftDubtitlesAnimeOnlyKey] ?: true,
                         siftDubtitleAutoSwitch = prefs[siftDubtitleAutoSwitchKey] ?: true,
+                        siftShowPresumedIncorrectSubtitles = prefs[siftShowPresumedIncorrectSubtitlesKey] ?: false,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
                         bold = prefs[subtitleBoldKey] ?: false,
@@ -2111,8 +2129,20 @@ class PlayerSettingsDataStore @Inject constructor(
         store().edit { prefs -> prefs[siftDubtitlesKey] = enabled }
     }
 
+    suspend fun setSiftDubtitlesAnimeOnly(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftDubtitlesAnimeOnlyKey] = enabled }
+    }
+
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) {
         store().edit { prefs -> prefs[siftDubtitleAutoSwitchKey] = enabled }
+    }
+
+    suspend fun setSiftDisableProfanityForAnime(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftDisableProfanityForAnimeKey] = enabled }
+    }
+
+    suspend fun setSiftShowPresumedIncorrectSubtitles(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftShowPresumedIncorrectSubtitlesKey] = enabled }
     }
 
     suspend fun setSiftLastUsed(enabled: Boolean) {

@@ -3,7 +3,11 @@ package com.nuvio.tv.ui.screens.addon
 import com.nuvio.tv.ui.theme.NuvioPrimitives
 import com.nuvio.tv.ui.theme.NuvioTheme
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Bitmap
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -37,6 +41,7 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.QrCode2
@@ -1757,6 +1762,11 @@ private fun AddonCardContent(
                 // The card carries the name as visible text, but the toggle is its own node, so
                 // without this a screen reader hears only "switch, on".
                 val toggleLabel = stringResource(R.string.cd_enable_addon, addon.displayName)
+                val copyContext = androidx.compose.ui.platform.LocalContext.current
+                val manifestUrl = remember(addon.baseUrl) {
+                    val trimmed = addon.baseUrl.trimEnd('/')
+                    if (trimmed.endsWith(".json", ignoreCase = true)) trimmed else "$trimmed/manifest.json"
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm),
                     verticalAlignment = Alignment.CenterVertically
@@ -1769,6 +1779,34 @@ private fun AddonCardContent(
                     )
                     if (showReorder) {
                         AddonReorderButton(isMoving, canMove && actionsEnabled, onStartMove, onConfirmMove)
+                    }
+                    Button(
+                        onClick = {
+                            val clipboard = copyContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            clipboard?.setPrimaryClip(ClipData.newPlainText(addon.displayName, manifestUrl))
+                            Toast.makeText(copyContext, "Addon URL copied", Toast.LENGTH_SHORT).show()
+                        },
+                        enabled = actionsEnabled && !isMoving,
+                        modifier = Modifier.semantics { role = Role.Button },
+                        colors = ButtonDefaults.colors(
+                            containerColor = NuvioTheme.colors.BackgroundCard,
+                            contentColor = NuvioTheme.colors.TextSecondary,
+                            focusedContainerColor = NuvioTheme.colors.FocusBackground,
+                            focusedContentColor = NuvioTheme.colors.TextPrimary
+                        ),
+                        border = ButtonDefaults.border(
+                            focusedBorder = Border(
+                                border = NuvioTheme.focusRing.border(NuvioTheme.spacing.xxs),
+                                shape = RoundedCornerShape(NuvioTheme.radii.md)
+                            ),
+                            focusedDisabledBorder = tvReorderDisabledFocusBorder(RoundedCornerShape(NuvioTheme.radii.md))
+                        ),
+                        shape = ButtonDefaults.shape(RoundedCornerShape(NuvioTheme.radii.md))
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = "Copy addon URL"
+                        )
                     }
                     val removeButtonModifier = if (removeFocusRequester != null) {
                         Modifier.focusRequester(removeFocusRequester)
