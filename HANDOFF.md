@@ -74,13 +74,13 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
 - **Android TV: `sift-18` is the latest release** (built and succeeded on `dev`; nothing unpushed). Since `sift-17` it added:
   - Repo cleanup: removed tracked Kotlin compiler crash logs (`.kotlin/errors/*`) and stray compiled `org/libtorrent4j/swig/byte_vector.class`; added `*.class` to `.gitignore`.
   - Sift audio & engine speedups: lock-free zero-alloc `MuteSchedule` (`volatile long[]` binary search on the audio thread), cached `ProfanityMatcher.standard()` singleton, and sorted early-exit scans in `SiftEngine`.
-- **iPhone: `ios-sift-9` is the latest live release on `cmp-rewrite`** in `NuvioMobile-Sift` (commit `8235bab3`, run `48477130661`, green).
-  - **Full TV feature parity is now live in `ios-sift-9`:** word-exact swear muting via the on-device sherpa-onnx speech model + 15 ms Swift mute timer, Listen-to-everything & Head Start, Dubtitles with live scoring/badges/auto-switch/memory, Last used source & subtitle memory, anime dub source ordering, and full Sift settings UI with recommended preset.
+- **iPhone: `ios-sift-10` is the latest live release on `cmp-rewrite`** in `NuvioMobile-Sift` (commit `3fb34b19`, run `48490424261`, green on first try).
+  - **Full TV feature parity + polish live in `ios-sift-10`:** word-exact swear muting (50 ms audio-buffer + 10 ms `audio-pts` mute timer + gap/sub-delay/Dual-Audio fixes), Dubtitles (corner `DubtitleMeter`, fast 4-spot scattered dialogue sampling, parallel downloads, untagged `"und"` audio fix), visible green `LAST USED` badge + `bingeGroup` matching, foreign non-English dub filtering + quality ordering below dub tier, `SiftDiagnostics` copy button, and `SIFT_BUILD`/`SIFT_COMMIT` version stamp in About.
   - SideStore source: https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json.
 - **The README** is the hub: flagship features, a Get Sift table (Android TV, iPhone test builds, Apple TV planned, addon), extra features and a planned list.
 
 ## Next priorities, in order
-1. **Test `ios-sift-9` on iPhone:** download the English speech model in Settings → Playback → Subtitles, tap **Use recommended settings (Nuvio Sift)**, and test word-exact muting, dubtitles, anime dub ordering, and Last used.
+1. **Test `ios-sift-10` on iPhone 17 Pro:** verify Dubtitles corner meter & `%` badges, `LAST USED` badge, anime dub & quality ordering, tighter word-exact muting, and About version stamp (tap **Copy Sift diagnostics** in Settings if anything needs tuning).
 2. **Deeper cleanup & optimization pass** across both `NuvioTV-Sift` and `NuvioMobile-Sift`.
 3. **Optional:** mirror iPhone releases to this repo's releases page. This needs a PAT secret from the owner, with a walkthrough when asked.
 
