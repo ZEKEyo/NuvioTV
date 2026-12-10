@@ -71,8 +71,8 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
   - Repo settings writes and release edits were refused.
 
 ## Current state (2026-12-10)
-- **Android TV: `sift-18` is the latest live release** on `dev`.
-- **Pushed for `sift-19` (building on GitHub Actions — full Mobile/TV parity):**
+- **Android TV: `sift-19` is the latest live release** on `dev` (published 2026-12-10 10:15 UTC, commit `0a53b5e23`).
+- **Shipped in `sift-19` (full Mobile/TV parity):**
   - **Fixed profile picture syncing (`ServerConfigurationStore.kt`, `AvatarRepository.kt`):** falls back to `"$backendUrl/storage/v1/object/public/avatars"` when `BuildConfig.AVATAR_PUBLIC_BASE_URL` is blank (matching `NuvioMobile-Sift` so Supabase profile avatars load properly).
   - **Anime classifier + Anime-only Dubtitles + "Disable profanity filter for anime" (`SiftContentClassifier.kt`, `PlayerSettingsDataStore.kt`, `PlayerRuntimeControllerSift.kt`, `PlayerRuntimeControllerAutomaticSubtitleSync.kt`):** skips dubtitle hunting and the corner meter on live-action movies/shows, and adds **"Disable profanity filter for anime"** (turns off profanity censoring/muting on anime while keeping AudioSync & Dubtitles running).
   - **Subtitle accuracy, sorting, & badges (`SubtitleSelectionOverlay.kt`, `PlayerSettingsDataStore.kt`):**
@@ -82,11 +82,11 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
     - Shows **`"shown/total"` (`"25/50"`)** count badges and moves Dubtitle `%` match line prominently above title/metadata.
   - **Unified top-level `"Nuvio Sift"` Settings tab + `"swears"` → `"profanity"` (`SettingsCatalog.kt`, `SettingsScreen.kt`, `SiftSettingsContent.kt`, `PlaybackSubtitleSettings.kt`):** moved all Sift settings into one top-level **Nuvio Sift** tab divided into 5 subcategories (Quick Setup, Profanity Filter, Dubtitles & Subtitles, Sources & Memory, Diagnostics + `SiftDiagnostics` copy button) and replaced all user-facing `"swear"`/`"swears"` text with `"profanity"`.
   - **UX & polish:** added **ZEKEyo** creator credit in About, **Copy URL** button on installed addon cards and Fusion badge web UI (`AddonManagerScreen.kt`, `StreamBadgeWebPage.kt`), and rolling marquee (`basicMarquee`) + focused subtitle expansion in `SettingsDesignSystem.kt` and `SubtitleSelectionOverlay.kt`.
-- **iPhone: `ios-sift-11` pushed in parallel with 100% parity** (plus iOS FFmpeg seek/ISO-639 fix, CoreAudio output-latency mute compensation, libmpv buffer controls, iOS/Android parallel chunk downloads, and cleaned-up GitHub/README).
+- **iPhone: `ios-sift-12` is live** (NuvioMobile-Sift run #12, 2026-12-10 11:30 UTC; pushed as "ios-sift-11", but run #11 never got an `xcode-27` Mac runner). 100% parity, (plus iOS FFmpeg seek/ISO-639 fix, CoreAudio output-latency mute compensation, libmpv buffer controls, iOS/Android parallel chunk downloads, and cleaned-up GitHub/README).
 - **The README** is the hub: flagship features, a Get Sift table (Android TV, iPhone test builds, Apple TV planned, addon), extra features and a planned list.
 
 ## Next priorities, in order
-1. **Test `ios-sift-11` (iPhone 17 Pro) and `sift-19` (Android TV):** verify Dubtitles on anime (and hidden on live-action movies), tight word-exact muting past 1:23:50 on non-Sift addons, unified Nuvio Sift tab, wrong-episode filter + `shown/total` badges, iOS Buffer & Parallel Downloads, and TV profile avatar sync.
+1. **Test `ios-sift-12` (iPhone 17 Pro) and `sift-19` (Android TV):** verify Dubtitles on anime (and hidden on live-action movies), tight word-exact muting past 1:23:50 on non-Sift addons, unified Nuvio Sift tab, wrong-episode filter + `shown/total` badges, iOS Buffer & Parallel Downloads, and TV profile avatar sync.
 2. **Deeper cleanup & optimization pass** across both `NuvioTV-Sift` and `NuvioMobile-Sift`.
 3. **Optional:** mirror iPhone releases to this repo's releases page. This needs a PAT secret from the owner, with a walkthrough when asked.
 
