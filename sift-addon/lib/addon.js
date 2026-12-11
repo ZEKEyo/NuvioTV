@@ -1,19 +1,28 @@
-// Sift – Stremio/Nuvio subtitles addon. Zero dependencies; Node 18+.
+// Sift – Stremio/Nuvio subtitles & Dubtitle Hub addon. Zero dependencies; Node 18+.
 const { cleanSubtitles } = require('./clean.js');
 const { configurePage } = require('./configure.js');
 const { homePage } = require('./home.js');
+const { getCachedDubtitle, saveCachedDubtitle } = require('./cache.js');
+const {
+  ALLOWED_SUB_HOSTS,
+  resolveMediaIds,
+  fetchAggregatedSubtitles,
+  extractSubtitleFromZip,
+} = require('./dubtitles.js');
 
-const VERSION = '1.0.0';
-const UPSTREAM = 'https://opensubtitles-v3.strem.io';
-const ALLOWED_SUB_HOSTS = [/(^|\.)strem\.io$/i, /(^|\.)opensubtitles\.(org|com)$/i];
+const VERSION = '1.2.0';
 
 const DEFAULT_CFG = {
   langs: ['eng'],
   levels: { mild: false, moderate: true, strong: true, blasphemy: false },
   custom: [], allow: [],
   style: 'full', mode: 'word', pad: 0.3,
-  perLang: 3,        // how many alternative subtitle files per language
-  muteOnly: true     // also offer an invisible "mute only" track
+  perLang: 6,             // higher default so CC/dubtitle candidates aren't truncated
+  muteOnly: true,         // also offer an invisible "mute only" track
+  preferDubtitles: true,  // float CC / HI / Dubtitle candidates first
+  rawDubtitles: true,     // also offer raw (uncensored) CC/AI dubtitles for anime
+  subdlKey: '',           // optional free SubDL API key
+  wyzieKey: '',           // optional free Wyzie API key
 };
 
 const b64e = (s) => Buffer.from(s, 'utf8').toString('base64url');
@@ -33,79 +42,128 @@ function manifest(cfg) {
     id: 'community.sift.profanity',
     version: VERSION,
     name: 'Sift',
-    description: `Profanity-filtered subtitles (${cfg.langs.join(', ')} · ${levels || 'nothing'}). ` +
-      'With the Nuvio Sift TV app, swear words are muted too.',
+    description: `Profanity-filtered subtitles & anime Dubtitle Hub (${cfg.langs.join(', ')} · ${levels || 'nothing'}). ` +
+      'With Nuvio Sift (iPhone & Android TV), profanity is muted word-accurately on-device.',
     logo: 'https://raw.githubusercontent.com/twitter/twemoji/master/assets/72x72/1f507.png',
     resources: ['subtitles'],
     types: ['movie', 'series', 'anime', 'other'],
     idPrefixes: ['tt', 'kitsu', 'tmdb'],
     catalogs: [],
-    behaviorHints: { configurable: true, configurationRequired: false }
+    behaviorHints: { configurable: true, configurationRequired: false },
   };
 }
 
-async function fetchJson(url) {
-  const r = await fetch(url, { headers: { 'user-agent': 'Sift/' + VERSION } });
-  if (!r.ok) throw new Error(`${url} -> ${r.status}`);
-  return r.json();
-}
-
-// OpenSubtitles knows titles by IMDb id only, so anime ids (kitsu:ID:EP) are mapped to the IMDb
-// series and its season/episode through the Kitsu addon's metadata.
-const KITSU_META = 'https://anime-kitsu.strem.fun/meta/series';
-const kitsuCache = new Map();
-async function kitsuToImdb(id) {
-  const [, show, ep] = id.split(':');
-  if (!show) return null;
-  let meta = kitsuCache.get(show);
-  if (!meta) {
-    meta = (await fetchJson(`${KITSU_META}/kitsu:${show}.json`)).meta || {};
-    kitsuCache.set(show, meta);
-  }
-  const videos = meta.videos || [];
-  const video = ep ? videos.find((v) => v.id === `kitsu:${show}:${ep}`) : videos[0];
-  const imdb = (video && video.imdb_id) || meta.imdb_id;
-  if (!imdb) return null;
-  if (!ep) return { type: 'movie', id: imdb };
-  const season = video && video.imdbSeason != null ? video.imdbSeason : 1;
-  const episode = video && video.imdbEpisode != null ? video.imdbEpisode : Number(ep);
-  return { type: 'series', id: `${imdb}:${season}:${episode}` };
+function decodeSubtitleBuffer(buf) {
+  const unzipped = extractSubtitleFromZip(buf);
+  const target = unzipped ? unzipped.buffer : buf;
+  let text = new TextDecoder('utf-8').decode(target);
+  if ((text.match(/\uFFFD/g) || []).length > 5) text = new TextDecoder('windows-1252').decode(target);
+  return { text, name: unzipped ? unzipped.name : '' };
 }
 
 async function subtitles(cfg, base, type, id, extra) {
-  if (id.startsWith('kitsu:')) {
-    try {
-      const mapped = await kitsuToImdb(id);
-      if (mapped) { type = mapped.type; id = mapped.id; }
-    } catch (e) { console.warn('kitsu mapping failed: ' + e.message); }
-  }
-  const upstreamUrl = `${UPSTREAM}/subtitles/${type}/${encodeURIComponent(id)}${extra ? '/' + extra : ''}.json`;
-  let list = [];
-  try { list = (await fetchJson(upstreamUrl)).subtitles || []; } catch (e) { console.warn(e.message); }
+  const media = await resolveMediaIds(type, id);
+  const [cached, list] = await Promise.all([
+    getCachedDubtitle(media.cacheKeys),
+    fetchAggregatedSubtitles(cfg, media, extra),
+  ]);
+
   const out = [];
+
+  // 1) Pin any shared cached AI dubtitle right at the top for English.
+  if (cached && cfg.langs.includes('eng')) {
+    const keyEnc = encodeURIComponent(cached.safeKey);
+    out.push({
+      id: `sift-cached-dub-clean-${cached.safeKey}`,
+      url: `${base}/dubtitle/${keyEnc}/clean.srt`,
+      lang: 'eng',
+      label: `Sift · Cached Dubtitle (AI · ${cached.cueCount} lines)`,
+    });
+    if (cfg.rawDubtitles) {
+      out.push({
+        id: `sift-cached-dub-raw-${cached.safeKey}`,
+        url: `${base}/dubtitle/${keyEnc}/raw.srt`,
+        lang: 'eng',
+        label: `Sift · Cached Dubtitle Raw (AI · ${cached.cueCount} lines)`,
+      });
+    }
+  }
+
+  // 2) Add aggregated upstream subtitles (CC/HI/Dubtitles ranked first).
   for (const lang of cfg.langs) {
-    const picks = list.filter((s) => s.lang === lang && s.url).slice(0, Math.max(1, cfg.perLang));
+    const limit = Math.max(1, Number(cfg.perLang) || 6);
+    const picks = list.filter((s) => s.lang === lang && s.url).slice(0, limit);
     picks.forEach((s, i) => {
       const src = b64e(s.url);
-      out.push({ id: `sift-${lang}-${i + 1}`, url: `${base}/file/${src}/clean.srt`, lang, label: `Sift ${i + 1}` });
+      const isDubHint = s.dubScore >= 20 || s.hi;
+      const providerTag = s.provider && s.provider !== 'OpenSubtitles' ? ` · ${s.provider}` : '';
+      const ccTag = isDubHint ? ' · Dubtitle/CC' : '';
+      const relSnippet = s.release && s.release.length > 3 && !/^\d+$/.test(s.release)
+        ? ` (${s.release.slice(0, 36)})`
+        : '';
+      out.push({
+        id: `sift-${lang}-${i + 1}`,
+        url: `${base}/file/${src}/clean.srt`,
+        lang,
+        label: `Sift ${i + 1}${ccTag}${providerTag}${relSnippet}`,
+      });
+      if (cfg.rawDubtitles && isDubHint && i < 2) {
+        out.push({
+          id: `sift-${lang}-raw-${i + 1}`,
+          url: `${base}/file/${src}/raw.srt`,
+          lang,
+          label: `Sift Dubtitle Raw${providerTag}${relSnippet}`,
+        });
+      }
       if (cfg.muteOnly && i === 0) {
-        out.push({ id: `sift-${lang}-mute`, url: `${base}/file/${src}/mute.srt`, lang, label: 'Sift – mute only (no text)' });
+        out.push({
+          id: `sift-${lang}-mute`,
+          url: `${base}/file/${src}/mute.srt`,
+          lang,
+          label: 'Sift – mute only (no text)',
+        });
       }
     });
   }
-  return { subtitles: out, cacheMaxAge: 3600 * 6 };
+  return { subtitles: out, cacheMaxAge: 3600 * 2 };
 }
 
 async function cleanFile(cfg, srcB64, variant) {
   const url = b64d(srcB64);
   const host = new URL(url).hostname;
-  if (!ALLOWED_SUB_HOSTS.some((re) => re.test(host))) throw Object.assign(new Error('host not allowed'), { status: 400 });
-  const r = await fetch(url, { headers: { 'user-agent': 'Sift/' + VERSION } });
+  if (!ALLOWED_SUB_HOSTS.some((re) => re.test(host))) {
+    throw Object.assign(new Error('host not allowed'), { status: 400 });
+  }
+  const r = await fetch(url, { headers: { 'user-agent': 'NuvioSift/' + VERSION } });
   if (!r.ok) throw Object.assign(new Error('upstream ' + r.status), { status: 502 });
   const buf = Buffer.from(await r.arrayBuffer());
-  let text = new TextDecoder('utf-8').decode(buf);
-  if ((text.match(/\uFFFD/g) || []).length > 5) text = new TextDecoder('windows-1252').decode(buf);
-  return cleanSubtitles(text, { ...cfg, muteOnly: variant === 'mute' }).srt;
+  const { text, name } = decodeSubtitleBuffer(buf);
+  if (variant === 'raw') return text;
+  return cleanSubtitles(text, { ...cfg, muteOnly: variant === 'mute' }, name).srt;
+}
+
+async function readJsonBody(req, maxBytes = 700_000) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(Object.assign(new Error('payload too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(Object.assign(new Error('invalid json'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', cache = 'public, max-age=21600') {
@@ -113,23 +171,31 @@ function send(res, status, body, type = 'application/json; charset=utf-8', cache
     'content-type': type,
     'access-control-allow-origin': '*',
     'access-control-allow-headers': '*',
-    'cache-control': cache
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'cache-control': cache,
   });
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
 async function handler(req, res) {
   try {
-    if (req.method === 'OPTIONS') return send(res, 204, '');
+    if (req.method === 'OPTIONS') return send(res, 204, '', 'text/plain', 'no-cache');
     const host = req.headers['x-forwarded-host'] || req.headers.host;
     const proto = req.headers['x-forwarded-proto'] || (/^(localhost|127\.|192\.168\.|10\.)/.test(host) ? 'http' : 'https');
     const origin = `${proto}://${host}`;
     const path = decodeURIComponent(new URL(req.url, origin).pathname);
     let parts = path.split('/').filter(Boolean);
 
+    // POST /dubtitle -> save/share an AI-generated dubtitle .srt into the Sift Dubtitle Cache.
+    if (req.method === 'POST' && parts.length === 1 && parts[0] === 'dubtitle') {
+      const body = await readJsonBody(req);
+      const saved = await saveCachedDubtitle(body || {});
+      return send(res, saved.status || 200, saved, 'application/json; charset=utf-8', 'no-cache');
+    }
+
     // optional leading config segment
     let cfgSeg = '';
-    const known = ['manifest.json', 'configure', 'subtitles', 'file'];
+    const known = ['manifest.json', 'configure', 'subtitles', 'file', 'dubtitle'];
     if (parts.length && !known.includes(parts[0])) { cfgSeg = parts.shift(); }
     const cfg = readCfg(cfgSeg);
     if (!cfg) return send(res, 400, { error: 'bad config' });
@@ -149,10 +215,18 @@ async function handler(req, res) {
       const srt = await cleanFile(cfg, parts[1], variant);
       return send(res, 200, srt, 'application/x-subrip; charset=utf-8', 'public, max-age=86400');
     }
+    if (parts[0] === 'dubtitle' && parts.length >= 2) {
+      const key = parts[1].replace(/\.srt$/, '');
+      const variant = (parts[2] || 'raw.srt').replace(/\.srt$/, '');
+      const cached = await getCachedDubtitle([key, key.replace(/__/g, ':')]);
+      if (!cached) return send(res, 404, { error: 'dubtitle not cached' }, 'application/json; charset=utf-8', 'no-cache');
+      const srt = variant === 'clean' ? cleanSubtitles(cached.srt, cfg).srt : cached.srt;
+      return send(res, 200, srt, 'application/x-subrip; charset=utf-8', 'public, max-age=3600');
+    }
     return send(res, 404, { error: 'not found' });
   } catch (e) {
     console.error(e);
-    return send(res, e.status || 500, { error: String(e.message || e) });
+    return send(res, e.status || 500, { error: String(e.message || e) }, 'application/json; charset=utf-8', 'no-cache');
   }
 }
 

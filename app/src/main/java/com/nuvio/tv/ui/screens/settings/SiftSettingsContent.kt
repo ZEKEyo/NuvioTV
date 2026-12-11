@@ -77,6 +77,7 @@ fun SiftSettingsContent(
                                 setSiftDubtitles(true)
                                 setSiftDubtitlesAnimeOnly(true)
                                 setSiftDubtitleAutoSwitch(true)
+                                setSiftShareAiDubtitles(true)
                                 setSiftPreferDubSources(true)
                                 setSiftLastUsed(true)
                                 setSiftShowPresumedIncorrectSubtitles(false)
@@ -191,6 +192,13 @@ fun SiftSettingsContent(
                         onToggle = { onUpdate { setSiftDubtitleAutoSwitch(!style.siftDubtitleAutoSwitch) } },
                         enabled = enabled && style.siftDubtitles
                     )
+                    SettingsToggleRow(
+                        title = "Save & share AI dubtitles",
+                        subtitle = "Automatically saves completed AI dubtitles to the shared Sift Dubtitle Cache so future watches get instant dubtitles.",
+                        checked = style.siftShareAiDubtitles,
+                        onToggle = { onUpdate { setSiftShareAiDubtitles(!style.siftShareAiDubtitles) } },
+                        enabled = enabled && style.siftDubtitles
+                    )
                     SliderSettingsItem(
                         title = "Subtitles per addon",
                         subtitle = "How many subtitles each addon may list per language, best first. Built-in, Sift, Last used, " +
@@ -246,6 +254,26 @@ fun SiftSettingsContent(
                             Toast.makeText(context, "Sift diagnostics copied to clipboard", Toast.LENGTH_SHORT).show()
                         },
                         enabled = true
+                    )
+                    val lastAiSrt = com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.lastExportedSrt
+                    SettingsActionRow(
+                        title = "Copy last AI dubtitle (.srt)",
+                        subtitle = if (lastAiSrt != null) {
+                            "Copies the last generated AI dubtitle SRT transcript to the clipboard."
+                        } else {
+                            "Watch an episode with Auto-generated dubtitle (AI) enabled to capture an SRT file."
+                        },
+                        value = if (lastAiSrt != null) "Copy SRT" else "None",
+                        onClick = {
+                            val srt = com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.lastExportedSrt
+                                ?: com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.exportSrt().first.takeIf { it.isNotBlank() }
+                            if (srt != null) {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("Nuvio Sift AI Dubtitle", srt))
+                                Toast.makeText(context, "AI dubtitle (.srt) copied to clipboard", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        enabled = lastAiSrt != null
                     )
                 }
             }

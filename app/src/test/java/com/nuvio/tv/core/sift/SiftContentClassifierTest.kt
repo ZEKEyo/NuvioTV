@@ -90,5 +90,21 @@ class SiftContentClassifierTest {
         assertTrue(formatted, formatted.startsWith("Don't leave"))
         assertTrue(formatted, formatted.contains("Killua"))
         AutoDubtitle.clearReference()
+
+        AutoDubtitle.clearTranscript()
+        AutoDubtitle.active = true
+        AutoDubtitle.update(
+            words = listOf(
+                Triple(1_000_000L, 1_300_000L, "lets"),
+                Triple(1_400_000L, 1_800_000L, "go"),
+            ),
+            playheadUs = 1_500_000L,
+        )
+        val (srt, count) = AutoDubtitle.exportSrt()
+        assertEquals(1, count)
+        assertTrue(srt, srt.contains("00:00:01,000 -->"))
+        assertTrue(srt, srt.contains("Let's go."))
+        AutoDubtitle.active = false
+        AutoDubtitle.clearTranscript()
     }
 }

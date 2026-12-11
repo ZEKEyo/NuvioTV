@@ -180,6 +180,8 @@ data class SubtitleStyleSettings(
     val siftDubtitlesAnimeOnly: Boolean = true,
     /** Sift: switch to a near-perfect dubtitle on its own. */
     val siftDubtitleAutoSwitch: Boolean = true,
+    /** Sift: save and share completed AI-generated dubtitles with the Sift Dubtitle Cache. */
+    val siftShareAiDubtitles: Boolean = true,
     /** Sift: show addon subtitles whose episode/season doesn't appear to match the playing episode. */
     val siftShowPresumedIncorrectSubtitles: Boolean = false,
     val size: Int = 120, // Percentage (50-200)
@@ -835,6 +837,7 @@ class PlayerSettingsDataStore @Inject constructor(
     private val siftDubtitlesKey = booleanPreferencesKey("sift_dubtitles")
     private val siftDubtitlesAnimeOnlyKey = booleanPreferencesKey("sift_dubtitles_anime_only")
     private val siftDubtitleAutoSwitchKey = booleanPreferencesKey("sift_dubtitle_auto_switch")
+    private val siftShareAiDubtitlesKey = booleanPreferencesKey("sift_share_ai_dubtitles")
     private val siftShowPresumedIncorrectSubtitlesKey = booleanPreferencesKey("sift_show_presumed_incorrect_subs")
     private val subtitleSizeKey = intPreferencesKey("subtitle_size")
     private val subtitleVerticalOffsetKey = intPreferencesKey("subtitle_vertical_offset")
@@ -1330,6 +1333,7 @@ class PlayerSettingsDataStore @Inject constructor(
                         siftDubtitles = prefs[siftDubtitlesKey] ?: true,
                         siftDubtitlesAnimeOnly = prefs[siftDubtitlesAnimeOnlyKey] ?: true,
                         siftDubtitleAutoSwitch = prefs[siftDubtitleAutoSwitchKey] ?: true,
+                        siftShareAiDubtitles = prefs[siftShareAiDubtitlesKey] ?: true,
                         siftShowPresumedIncorrectSubtitles = prefs[siftShowPresumedIncorrectSubtitlesKey] ?: false,
                         size = prefs[subtitleSizeKey] ?: 100,
                         verticalOffset = prefs[subtitleVerticalOffsetKey] ?: 5,
@@ -2135,6 +2139,10 @@ class PlayerSettingsDataStore @Inject constructor(
 
     suspend fun setSiftDubtitleAutoSwitch(enabled: Boolean) {
         store().edit { prefs -> prefs[siftDubtitleAutoSwitchKey] = enabled }
+    }
+
+    suspend fun setSiftShareAiDubtitles(enabled: Boolean) {
+        store().edit { prefs -> prefs[siftShareAiDubtitlesKey] = enabled }
     }
 
     suspend fun setSiftDisableProfanityForAnime(enabled: Boolean) {

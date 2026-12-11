@@ -71,8 +71,13 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
   - Repo settings writes and release edits were refused.
 
 ## Current state (2026-12-11)
-- **Android TV: `sift-19` is the latest live release** on `dev` (published 2026-12-10 10:15 UTC, commit `0a53b5e23`).
-- **Pushed for `sift-20` (building on GitHub Actions, 100% parity with `ios-sift-13`, verified locally with `:app:testFullDebugUnitTest`):**
+- **Android TV: `sift-20` is the latest live release** on `dev` (published 2026-12-11 09:51 UTC, commit `f7b545f27`).
+- **iPhone: `ios-sift-14` is live** (published 2026-12-11 10:10 UTC, commit `af9936bd`).
+- **Sift Addon & Dubtitle Hub (`https://sift-nuvio.vercel.app` v1.2.0):** deployed LIVE to production on Vercel (`dpl_5yXfU7nQMHDiMye1BJFyxhT1mNZo`) with Vercel Blob store `sift-dubtitles` (`store_JBmLmc4xd8VEyLeT`).
+- **Pushed for `sift-21` (100% parity with `ios-sift-15` + `sift-addon` v1.2.0 — building on GitHub Actions, verified locally with `:app:testFullDebugUnitTest`):**
+  - **Upgraded `sift-addon/` (v1.2.0 — already deployed live to Vercel):** `lib/dubtitles.js` (ARM v2 Kitsu→IMDb/TMDB mapping, multi-source OpenSubtitles-v3 + optional SubDL `hi=1` + Wyzie CC/SDH ranking, pure-Node `.zip` extractor, raw uncensored dubtitle variant), `lib/cache.js` (Vercel Blob shared AI Dubtitle Cache `POST/GET /dubtitle`), updated `lib/configure.js`, `lib/home.js`, and `test.js`.
+  - **AI Dubtitle `.srt` export & shared Vercel cache upload (`AutoDubtitle.kt`, `SiftDubtitleCacheUploader.kt`, `PlayerSettingsDataStore.kt`, `PlaybackSettingsViewModel.kt`, `SiftSettingsContent.kt`, `PlayerRuntimeControllerSift.kt`):** records formatted AI dubtitle cues into a full `.srt` transcript, automatically uploads completed episodes (`>= 25` cues) to `https://sift-nuvio.vercel.app/dubtitle` (controlled by **Save & share AI dubtitles**, ON by default), and adds **Copy last AI dubtitle (.srt)** under Diagnostics.
+- **Shipped in `sift-20` (100% parity with `ios-sift-14`):**
   - **Upgraded AI Auto-generated dubtitle (`AutoDubtitle.kt`, `PlayerRuntimeControllerSift.kt`, `PlayerScreen.kt`):** look-ahead formatted 2-line captions with proper-noun/character-name & punctuation alignment from original episode subtitles, working even when "Disable profanity filter for anime" is ON.
   - **Dubtitle 80–100% instant lock & auto-switch (`DubtitleStatus.kt`, `AudioSubtitleSyncController.kt`):** lowers `AUTO_SWITCH_PERCENT` to 80%, locks cleanly even when duplicate addons tie at 100%, and dismisses the corner meter properly.
   - **Subtitle sort order (`SubtitleSelectionOverlay.kt`):** Built-in at top → Best match dubtitle → Auto-generated dubtitle (AI) → Sift subtitles → Last used → Other dubtitles → Rest.

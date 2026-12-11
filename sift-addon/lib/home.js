@@ -1,10 +1,10 @@
-// Sift home page: every platform in one place.
+// Nuvio Sift home page: every platform in one place.
 function homePage(origin) {
   const row = (name, status, action) =>
     `<tr><td><b>${name}</b></td><td>${status}</td><td>${action}</td></tr>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sift: Nuvio with a family filter and dubtitles</title>
+<title>Nuvio Sift: Profanity Filter, Dubtitles &amp; Parallel Streaming</title>
 <style>
   body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0d0f14;color:#e8eaf0}
   main{max-width:760px;margin:0 auto;padding:40px 20px}
@@ -18,25 +18,25 @@ function homePage(origin) {
   ul{padding-left:20px} li{margin:4px 0}
   footer{margin-top:40px;color:#6f7588;font-size:13px}
 </style></head><body><main>
-<h1>Sift</h1>
-<p class="lead">Nuvio with a built-in family filter and dubtitles. Unofficial; not made by the Nuvio team.</p>
+<h1>Nuvio Sift</h1>
+<p class="lead">Nuvio with a built-in family profanity filter, Dubtitles, and parallel streaming — by <strong>ZEKEyo</strong>. Unofficial; not made by the Nuvio team.</p>
 
-<h2>Get Sift</h2>
+<h2>Get Nuvio Sift</h2>
 <table>
+${row('iPhone / iPad', 'Available (full parity)', '<a class="btn" href="https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest">Download IPA</a> · SideStore / AltStore source: <code>https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json</code>')}
 ${row('Android TV / Google TV', 'Available', '<a class="btn" href="https://github.com/ZEKEyo/NuvioTV-Sift/releases/latest">Download APK</a> · <a href="https://github.com/ZEKEyo/NuvioTV-Sift#install">Install guide</a>')}
-${row('iPhone / iPad', '<span class="soon">Early test builds</span>', '<a class="btn" href="https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest">Download IPA</a> · SideStore / AltStore source: <code>https://github.com/ZEKEyo/NuvioMobile-Sift/releases/latest/download/sidestore.json</code>')}
+${row('Any Nuvio or Stremio app', 'Available', `<a class="btn" href="${origin}/configure">Configure Sift Subtitles &amp; Dubtitle Hub</a>`)}
 ${row('Apple TV', '<span class="soon">Planned</span>', '')}
-${row('Any Nuvio app or Stremio', 'Available', `<a class="btn" href="${origin}/configure">Add the Sift subtitles addon</a>`)}
 </table>
 
 <h2>What it does</h2>
 <ul>
-  <li><b>Profanity filter:</b> censors swear words in any subtitle and mutes just the swear word in the audio, recognized on your device.</li>
-  <li><b>Dubtitles</b> (early): finds the English subtitles that match what an English dub actually says, and can write its own from the audio.</li>
+  <li><b>Profanity filter:</b> censors profanity in any subtitle and mutes only the profanity word in the audio, recognized on-device.</li>
+  <li><b>Dubtitles &amp; AI Dubtitle Hub:</b> matches English subtitles (including built-in MKV tracks and CC/SDH sources) to what an English dub actually says, generates live formatted AI dubtitles with character-name alignment, and caches completed dubtitles for instant reuse.</li>
   <li><b>Scene skipping</b> (planned): skip nudity and sex scenes, with the dialogue you'd miss shown on screen.</li>
 </ul>
-<p><a href="https://github.com/ZEKEyo/NuvioTV-Sift">Full details, settings and source code on GitHub</a></p>
-<footer>Built on <a href="https://nuvio.tv">Nuvio</a>. GPL-3.0.</footer>
+<p><a href="https://github.com/ZEKEyo/NuvioMobile-Sift">iPhone / Mobile repo</a> · <a href="https://github.com/ZEKEyo/NuvioTV-Sift">Android TV repo</a></p>
+<footer>Nuvio Sift by ZEKEyo · Built on <a href="https://nuvio.tv">Nuvio</a> · GPL-3.0.</footer>
 </main></body></html>`;
 }
 module.exports = { homePage };

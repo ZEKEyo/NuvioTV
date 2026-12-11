@@ -149,6 +149,7 @@ private fun PlayerRuntimeController.siftTick() {
         siftStreamUrl = currentStreamUrl
         com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
         com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.clearReference()
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.clearTranscript()
         siftHeadStartPending = cleanProfanityActive
         siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
         Log.i(
@@ -207,6 +208,15 @@ private fun PlayerRuntimeController.siftTick() {
             .map { Triple(it.startUs, it.endUs, it.text) }
         val censorFn: ((String) -> String)? = if (cleanProfanityActive) siftMatcher::censor else null
         com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.update(words, posUs, censorFn)
+        val episodeKey = videoId?.takeIf { it.isNotBlank() } ?: contentId
+        val durMs = _exoPlayer?.duration?.takeIf { it > 0L } ?: 0L
+        com.nuvio.tv.core.sift.SiftDubtitleCacheUploader.maybeUpload(
+            scope = scope,
+            enabled = style.siftShareAiDubtitles,
+            contentKey = episodeKey,
+            durationMs = durMs,
+            forceFinal = false,
+        )
     }
     logSiftSummary(posUs)
 }
@@ -446,6 +456,16 @@ private fun PlayerRuntimeController.applySiftMute(posUs: Long) {
 
 /** A player is being torn down or rebuilt: never carry a mute into the next one. */
 internal fun PlayerRuntimeController.onSiftPlayerReleased() {
+    val style = currentPlayerSettingsForReport.subtitleStyle
+    val episodeKey = videoId?.takeIf { it.isNotBlank() } ?: contentId
+    val durMs = _exoPlayer?.duration?.takeIf { it > 0L } ?: 0L
+    com.nuvio.tv.core.sift.SiftDubtitleCacheUploader.maybeUpload(
+        scope = scope,
+        enabled = style.siftShareAiDubtitles,
+        contentKey = episodeKey,
+        durationMs = durMs,
+        forceFinal = true,
+    )
     if (siftExoMuted) runCatching { _exoPlayer?.volume = 1f }
     if (siftMpvMuted) runCatching { mpvView?.setProfanityMute(false) }
     siftExoMuted = false
