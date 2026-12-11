@@ -2162,6 +2162,7 @@ fun PlayerRuntimeController.onEvent(
             filterEpisodeStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnEpisodeStreamSelected -> {
+            rememberSiftLastUsedStream(event.stream)
             switchToEpisodeStream(event.stream)
         }
         PlayerEvent.OnShowSourcesPanel -> {
@@ -2183,6 +2184,7 @@ fun PlayerRuntimeController.onEvent(
             filterSourceStreamsByAddon(event.addonName)
         }
         is PlayerEvent.OnSourceStreamSelected -> {
+            rememberSiftLastUsedStream(event.stream)
             beginStreamFallbackSession(event.stream, _uiState.value.sourceFilteredStreams.ifEmpty { _uiState.value.sourceAllStreams })
             switchToSourceStream(event.stream)
         }

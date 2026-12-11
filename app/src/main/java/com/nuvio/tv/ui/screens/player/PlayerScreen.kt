@@ -2160,7 +2160,10 @@ fun PlayerScreen(
                 uiState.serverSubtitleTracks.firstOrNull { it.isSelected }?.index ?: -1
             },
             // Nuvio Sift: the auto-generated dubtitle is offered with the English subtitles.
-            addonSubtitles = if (com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.enabled) {
+            addonSubtitles = if (
+                uiState.editableSubtitleStyle.siftDubtitles ||
+                com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active
+            ) {
                 uiState.addonSubtitles + com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.SUBTITLE
             } else {
                 uiState.addonSubtitles
@@ -3649,13 +3652,15 @@ private fun ProgressBar(
     }
 }
 
-/** The name of the chapter at [positionMs], or "Chapter N" when the file gives it none. */
+/** The name of the chapter at [positionMs], or "Chapter N" when the file gives it none. Hides raw timestamp chapter names like `01:19:49.868`. */
 @Composable
 private fun ChapterTitle(chapters: List<PlayerChapter>, positionMs: Long) {
     val index = PlayerChapters.indexAt(chapters, positionMs)
     if (index < 0) return
+    val rawTitle = chapters[index].title?.trim()
+    if (rawTitle != null && RAW_TIMESTAMP_CHAPTER_TITLE_REGEX.matches(rawTitle)) return
     Text(
-        text = chapters[index].title ?: stringResource(R.string.player_chapter_number, index + 1),
+        text = rawTitle?.takeIf { it.isNotEmpty() } ?: stringResource(R.string.player_chapter_number, index + 1),
         style = MaterialTheme.typography.bodyMedium,
         color = Color.White.copy(alpha = 0.9f),
         maxLines = 1,
@@ -3663,6 +3668,8 @@ private fun ChapterTitle(chapters: List<PlayerChapter>, positionMs: Long) {
         modifier = Modifier.padding(bottom = NuvioTheme.spacing.xs)
     )
 }
+
+private val RAW_TIMESTAMP_CHAPTER_TITLE_REGEX = Regex("^\\d{1,2}:\\d{2}(?::\\d{2})?(?:[.,]\\d+)?$")
 
 @Composable
 private fun SeekOverlay(

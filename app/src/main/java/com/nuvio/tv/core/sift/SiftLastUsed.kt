@@ -1,6 +1,9 @@
 package com.nuvio.tv.core.sift
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONObject
 
 /**
@@ -11,6 +14,10 @@ object SiftLastUsed {
     data class Entry(val addon: String, val text: String, val language: String? = null)
 
     private const val PREFS = "sift_last_used"
+
+    private val _revision = MutableStateFlow(0)
+    /** Increments whenever any last-used source or subtitle is saved so UI re-sorts immediately. */
+    val revision: StateFlow<Int> = _revision.asStateFlow()
 
     @Volatile var enabled: Boolean = true
 
@@ -32,6 +39,7 @@ object SiftLastUsed {
         runCatching {
             val json = JSONObject().put("addon", entry.addon).put("text", entry.text).put("lang", entry.language ?: "")
             context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(key, json.toString()).apply()
+            _revision.value = _revision.value + 1
         }
     }
 

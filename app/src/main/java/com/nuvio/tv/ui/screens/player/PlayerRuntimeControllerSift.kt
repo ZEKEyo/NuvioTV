@@ -42,6 +42,7 @@ private const val SIFT_TICK_MS = 30L
 private const val SIFT_LOG_TAG = "Sift"
 private const val SIFT_PAD_MS = 120L
 private const val SIFT_SEEK_US = 2_500_000L
+private const val SIFT_HEAD_START_JUMP_US = 20_000_000L
 private const val SIFT_HEAD_START_US = 5_000_000L
 private const val SIFT_HEAD_START_MAX_MS = 8_000L
 private val siftMatcher: ProfanityMatcher = ProfanityMatcher.standard()
@@ -122,20 +123,23 @@ private fun PlayerRuntimeController.siftTick() {
             engine.heardBetween(0L, Long.MAX_VALUE).map { it.startUs / 1_000L to it.text }
         }
     }
-    if (!style.effectiveCleanProfanity(isAnime)) {
+    val cleanProfanityActive = style.effectiveCleanProfanity(isAnime)
+    val autoDubActive = com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active
+    if (!cleanProfanityActive && !autoDubActive) {
         com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.siftListening = false
         if (SiftDisplay.censor || siftListener != null || siftCueKey != null) stopSift()
         return
     }
-    SiftDisplay.censor = true
+    SiftDisplay.censor = cleanProfanityActive
     siftEngine.setLogger { Log.i(SIFT_LOG_TAG, it) }
-    // While the dubtitle search runs, "Listen to everything" waits; swear lines are still heard.
+    // While the dubtitle search runs, "Listen to everything" waits; profanity lines are still heard.
     // The auto-generated dubtitle needs everything transcribed, search or not.
-    val listenAll = com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active ||
+    val listenAll = autoDubActive ||
         (style.cleanSwearsListenAll && !com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.hunting)
-    siftEngine.setOptions(siftMatcher, style.cleanSwearsListen, listenAll, SIFT_PAD_MS)
+    val shouldListen = autoDubActive || style.cleanSwearsListen
+    siftEngine.setOptions(siftMatcher, shouldListen, listenAll, SIFT_PAD_MS)
     siftEngine.setNoisySafe(style.siftNoisyWholeLine)
-    SiftAudio.schedule = siftEngine.schedule
+    SiftAudio.schedule = if (cleanProfanityActive) siftEngine.schedule else null
 
     if (siftStreamUrl != currentStreamUrl) {
         // Another film or episode: start over.
@@ -144,7 +148,8 @@ private fun PlayerRuntimeController.siftTick() {
         siftCueKey = null
         siftStreamUrl = currentStreamUrl
         com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = false
-        siftHeadStartPending = true
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.clearReference()
+        siftHeadStartPending = cleanProfanityActive
         siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
         Log.i(
             SIFT_LOG_TAG,
@@ -156,15 +161,19 @@ private fun PlayerRuntimeController.siftTick() {
     val posMs = currentPlaybackPositionMs() ?: return
     val posUs = posMs * 1_000L
     SiftAudio.audioDelayUs = audioDelayUs.get()
-    if (abs(posUs - siftLastPosUs) > SIFT_SEEK_US) {
+    val jumpUs = abs(posUs - siftLastPosUs)
+    if (jumpUs > SIFT_SEEK_US) {
         siftEngine.onSeek(posUs)
-        siftHeadStartPending = true
-        siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
+        // Only trigger Head Start hold on large jumps (> 20 s); never pause on ±10 s skips.
+        if (cleanProfanityActive && jumpUs > SIFT_HEAD_START_JUMP_US) {
+            siftHeadStartPending = true
+            siftHeadStartDeadlineMs = SystemClock.elapsedRealtime() + SIFT_HEAD_START_MAX_MS
+        }
     }
     siftLastPosUs = posUs
 
-    if (style.cleanSwearsListen) ensureSiftListening(style.siftExpectSwears, style.siftVerifyMutes) else stopSiftListening()
-    // Sift only covers all speech with "Listen to everything" on; otherwise just the swear lines.
+    if (shouldListen) ensureSiftListening(style.siftExpectSwears, style.siftVerifyMutes) else stopSiftListening()
+    // Sift only covers all speech with "Listen to everything" on; otherwise just the profanity lines.
     com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.siftListening = siftListener != null && listenAll
     siftListener?.let { listener ->
         listener.playheadUs = posUs
@@ -176,15 +185,28 @@ private fun PlayerRuntimeController.siftTick() {
                 exo.bufferedPosition - exo.currentPosition < 3_000L
         } ?: false
     }
-    siftHeadStart(posUs, style.siftHeadStart && style.cleanSwearsListen)
+    siftHeadStart(posUs, cleanProfanityActive && style.siftHeadStart && style.cleanSwearsListen)
     if (siftHolding) siftListener?.playerStarved = false
     refreshSiftCues()
-    siftEngine.tick(posUs)
-    applySiftMute(posUs)
+    if (cleanProfanityActive) {
+        siftEngine.tick(posUs)
+        applySiftMute(posUs)
+    } else {
+        if (siftExoMuted) {
+            siftExoMuted = false
+            runCatching { _exoPlayer?.volume = 1f }
+        }
+        if (siftMpvMuted) {
+            siftMpvMuted = false
+            runCatching { mpvView?.setProfanityMute(false) }
+        }
+        siftLineMuted = false
+    }
     if (com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active) {
         val words = siftEngine.heardBetween(posUs - 8_000_000L, posUs + 3_000_000L)
             .map { Triple(it.startUs, it.endUs, it.text) }
-        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.update(words, posUs, siftMatcher::censor)
+        val censorFn: ((String) -> String)? = if (cleanProfanityActive) siftMatcher::censor else null
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.update(words, posUs, censorFn)
     }
     logSiftSummary(posUs)
 }
@@ -194,15 +216,6 @@ private fun PlayerRuntimeController.siftTick() {
  * Sift listening (Remove Profanity and Listen to the audio), which then transcribes everything.
  */
 internal fun PlayerRuntimeController.selectAutoDubtitle(subtitle: com.nuvio.tv.domain.model.Subtitle) {
-    val style = currentPlayerSettingsForReport.subtitleStyle
-    if (!style.cleanSwears || !style.cleanSwearsListen) {
-        android.widget.Toast.makeText(
-            context,
-            "Auto-generated dubtitles need Remove Profanity and Listen to the audio turned on (Nuvio Sift)",
-            android.widget.Toast.LENGTH_LONG
-        ).show()
-        return
-    }
     cancelAutomaticSubtitleSync()
     disableSubtitles()
     com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.active = true
@@ -215,6 +228,21 @@ internal fun PlayerRuntimeController.selectAutoDubtitle(subtitle: com.nuvio.tv.d
             showControls = true
         )
     }
+}
+
+/** Updates SiftLastUsed whenever the user switches streams inside the player. */
+internal fun PlayerRuntimeController.rememberSiftLastUsedStream(stream: com.nuvio.tv.domain.model.Stream) {
+    val showKey = contentId?.takeIf { it.isNotBlank() }
+        ?: com.nuvio.tv.core.sift.LastUsedMatcher.showKey(videoId)
+    val text = listOfNotNull(
+        stream.behaviorHints?.filename,
+        stream.title,
+        stream.name,
+        stream.description,
+    ).joinToString(" ")
+    com.nuvio.tv.core.sift.SiftLastUsed.rememberSource(context, showKey, stream.addonName, text)
+    com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.sourceName =
+        stream.behaviorHints?.filename ?: stream.title ?: stream.name
 }
 
 /**
@@ -332,7 +360,9 @@ private fun PlayerRuntimeController.refreshSiftCues() {
         return
     }
     if (sidecar != null) {
-        siftEngine.setCues(sidecar.toCleanCues().map { it.shifted(offsetUs) })
+        val clean = sidecar.toCleanCues().map { it.shifted(offsetUs) }
+        com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.setReferenceCues(clean)
+        siftEngine.setCues(clean)
         return
     }
     siftEngine.setCues(null) // until loaded, behave as for built-in subtitles
@@ -382,7 +412,7 @@ private fun fetchSubtitleText(url: String, headers: Map<String, String>): String
 
 /** A line appeared on screen (any engine, any subtitle). */
 private fun PlayerRuntimeController.onSiftVisibleText(state: SubtitleCueState) {
-    if (!currentPlayerSettingsForReport.subtitleStyle.cleanSwears) return
+    if (!SiftDisplay.censor) return
     val text = if (state.visible) state.text else ""
     if (text == siftLastText) return
     siftLastText = text

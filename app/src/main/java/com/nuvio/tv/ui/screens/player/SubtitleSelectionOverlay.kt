@@ -143,7 +143,8 @@ internal fun SubtitleSelectionOverlay(
     val activeEpisode = com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus.episode
     // Nuvio Sift: the subtitle picked last for this show; one like it is listed first, "Last used".
     val overlayContext = androidx.compose.ui.platform.LocalContext.current
-    val lastUsedSubtitle = remember(visible) {
+    val lastUsedRevision by com.nuvio.tv.core.sift.SiftLastUsed.revision.collectAsState()
+    val lastUsedSubtitle = remember(visible, lastUsedRevision) {
         com.nuvio.tv.core.sift.SiftLastUsed.subtitle(overlayContext, com.nuvio.tv.core.sift.SiftLastUsed.currentShowKey)
     }
     val sessionSelectedSubtitleLanguageKey = remember(visible) {
@@ -2365,6 +2366,7 @@ private fun buildSubtitleOptionRailItems(
             if (showPresumedIncorrect) return@filter true
             val isPinned = addonSubtitleOptionId(subtitle) == selectedOptionId ||
                 subtitle.url == lastUsedUrl ||
+                subtitle.url == com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.URL ||
                 subtitle.isSiftSubtitle() ||
                 (percentOf(subtitle) ?: 0) >= dubtitleThreshold
             isPinned || !subtitle.isPresumedIncorrectEpisode(showTitle, season, episode)
@@ -2374,12 +2376,13 @@ private fun buildSubtitleOptionRailItems(
             compareBy(
                 { (_, subtitle) ->
                     when {
-                        subtitle.url == lastUsedUrl -> 0
-                        prioritizeSiftSubtitles && subtitle.isSiftSubtitle() -> 1
-                        subtitle.url == bestDubtitleUrl -> 2
-                        (percentOf(subtitle) ?: 0) >= dubtitleThreshold -> 3
-                        subtitle.isSiftSubtitle() -> 4
-                        else -> 5
+                        subtitle.url == bestDubtitleUrl -> 0
+                        subtitle.url == com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.URL -> 1
+                        prioritizeSiftSubtitles && subtitle.isSiftSubtitle() -> 2
+                        subtitle.url == lastUsedUrl -> 3
+                        (percentOf(subtitle) ?: 0) >= dubtitleThreshold -> 4
+                        subtitle.isSiftSubtitle() -> 5
+                        else -> 6
                     }
                 },
                 { (_, subtitle) -> -((percentOf(subtitle) ?: 0).takeIf { it >= dubtitleThreshold } ?: 0) },
@@ -2393,7 +2396,12 @@ private fun buildSubtitleOptionRailItems(
             else {
                 val shown = mutableMapOf<String, Int>()
                 ranked.filter { subtitle ->
-                    if ((percentOf(subtitle) ?: 0) >= dubtitleThreshold || subtitle.isSiftSubtitle() || subtitle.url == lastUsedUrl) {
+                    if (
+                        (percentOf(subtitle) ?: 0) >= dubtitleThreshold ||
+                        subtitle.url == com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle.URL ||
+                        subtitle.isSiftSubtitle() ||
+                        subtitle.url == lastUsedUrl
+                    ) {
                         return@filter true
                     }
                     val n = shown.getOrDefault(subtitle.addonName, 0)
@@ -2405,14 +2413,8 @@ private fun buildSubtitleOptionRailItems(
         }
         .map(::toAddonItem)
 
-    val topSiftAndPinned = if (prioritizeSiftSubtitles) {
-        addonFetchedItems.filter { it.isLastUsed || it.addonSubtitle?.isSiftSubtitle() == true }
-    } else {
-        addonFetchedItems.filter { it.isLastUsed }
-    }
-    val topIds = topSiftAndPinned.map { it.id }.toSet()
-    val remainingAddonItems = addonFetchedItems.filterNot { it.id in topIds }
-    return topSiftAndPinned + internalItems + streamProvidedItems + remainingAddonItems
+    // Built-in tracks always stay at the top; best dubtitle, Auto-generated dubtitle, and Sift subtitles follow directly below.
+    return internalItems + streamProvidedItems + addonFetchedItems
 }
 
 private fun Subtitle.isSiftSubtitle(): Boolean =

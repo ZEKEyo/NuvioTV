@@ -79,7 +79,9 @@ public final class SiftEngine {
     static final long LINE_PAD_US = 100_000L;
     /** Lines up to this long are muted whole when a swear can't be placed; longer ones get an estimate. */
     static final long SHORT_LINE_US = 2_200_000L;
+    static final long TIGHT_SHORT_LINE_US = 900_000L;
     static final long MIN_GUESS_HALF_US = 550_000L;
+    static final long TIGHT_GUESS_HALF_US = 320_000L;
     static final long KEEP_HEARD_US = 60_000_000L;
 
     public void setOptions(ProfanityMatcher matcher, boolean listening, boolean listenAll, long padMs) {
@@ -343,7 +345,7 @@ public final class SiftEngine {
         }
         if (spans == null) {
             spans = !c.markerSpans.isEmpty() ? (listening ? narrowMarkerSpans(c.markerSpans) : c.markerSpans)
-                : estimateSpans(c.text, c.startUs, c.endUs, matcher);
+                : estimateSpans(c.text, c.startUs, c.endUs, matcher, listening && !noisySafe);
             how = "from text position";
         }
         schedule.set(lineKey(i), spans);
@@ -480,15 +482,22 @@ public final class SiftEngine {
      * muted whole; in longer lines each swear gets a window around its position in the text.
      */
     static List<long[]> estimateSpans(String text, long startUs, long endUs, ProfanityMatcher matcher) {
+        return estimateSpans(text, startUs, endUs, matcher, false);
+    }
+
+    static List<long[]> estimateSpans(String text, long startUs, long endUs, ProfanityMatcher matcher, boolean tight) {
         List<long[]> out = new ArrayList<>();
         String plain = CleanCue.stripTags(text).replace(String.valueOf(ProfanityMatcher.MUTE_MARK), "");
         List<int[]> hits = matcher.find(plain);
         long dur = endUs - startUs;
-        if (hits.isEmpty() || dur <= SHORT_LINE_US || plain.length() == 0) {
+        long shortLimit = tight ? TIGHT_SHORT_LINE_US : SHORT_LINE_US;
+        if (hits.isEmpty() || dur <= shortLimit || plain.length() == 0) {
             out.add(new long[]{startUs - LINE_PAD_US, endUs + LINE_PAD_US});
             return out;
         }
-        long half = Math.max(MIN_GUESS_HALF_US, dur * 12 / 100);
+        long minHalf = tight ? TIGHT_GUESS_HALF_US : MIN_GUESS_HALF_US;
+        long pct = tight ? 8 : 12;
+        long half = Math.max(minHalf, dur * pct / 100);
         for (int[] h : hits) {
             long center = startUs + dur * (h[0] + h[1]) / 2 / plain.length();
             out.add(new long[]{Math.max(startUs - LINE_PAD_US, center - half), Math.min(endUs + LINE_PAD_US, center + half)});

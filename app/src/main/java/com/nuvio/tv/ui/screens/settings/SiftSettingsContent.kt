@@ -59,19 +59,21 @@ fun SiftSettingsContent(
                 SettingsGroupCard(modifier = Modifier.fillMaxWidth(), title = "Quick Setup") {
                     SettingsActionRow(
                         title = "Use recommended settings",
-                        subtitle = "Turns on Remove Profanity, listening to the audio, expected profanity, " +
-                            "noisy-scene safety, anime-only dubtitles, anime dub sources, last-used memory, and 3 subtitles per addon. " +
+                        subtitle = "Turns on Remove Profanity, Listen to everything, Head start, anime profanity off, " +
+                            "anime-only dubtitles (80%+ auto-switch), anime dub sources, last-used memory, and audio subtitle sync. " +
                             "Download the English speech model under Playback → Subtitles → Audio sync too.",
                         onClick = {
+                            com.nuvio.tv.ui.screens.player.audiosync.AudioSyncSettings.setFallbackEnabled(true)
                             onUpdate {
                                 setCleanSwears(true)
                                 setCleanSwearsListen(true)
-                                setCleanSwearsListenAll(false)
+                                setCleanSwearsListenAll(true)
                                 setSiftExpectSwears(true)
-                                setSiftNoisyWholeLine(true)
+                                setSiftNoisyWholeLine(false)
                                 setSiftVerifyMutes(false)
-                                setSiftHeadStart(false)
-                                setSubtitlesPerAddon(3)
+                                setSiftHeadStart(true)
+                                setSiftDisableProfanityForAnime(true)
+                                setSubtitlesPerAddon(0)
                                 setSiftDubtitles(true)
                                 setSiftDubtitlesAnimeOnly(true)
                                 setSiftDubtitleAutoSwitch(true)
@@ -183,7 +185,7 @@ fun SiftSettingsContent(
                     )
                     SettingsToggleRow(
                         title = "Auto-switch to best dubtitle",
-                        subtitle = "When a subtitle matches the dub at 85% or more and clearly beats the one showing, switches " +
+                        subtitle = "When a subtitle matches the dub at 80% or more, switches " +
                             "to it and fixes its timing, with a notice. Pick another subtitle to go back. Recommended: on.",
                         checked = style.siftDubtitleAutoSwitch,
                         onToggle = { onUpdate { setSiftDubtitleAutoSwitch(!style.siftDubtitleAutoSwitch) } },

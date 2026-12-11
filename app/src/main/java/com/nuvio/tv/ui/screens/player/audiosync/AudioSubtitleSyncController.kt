@@ -1008,8 +1008,15 @@ internal class AudioSubtitleSyncController(
             }
         )
         val runnerUpPercent = scores.filterKeys { it != top.key }.values.maxOfOrNull { it.percent } ?: 0
+        val strongMatchReady =
+            (top.value.percent >= DubtitleStatus.INSTANT_LOCK_PERCENT && top.value.heardWords >= DubtitleStatus.INSTANT_LOCK_WORDS) ||
+                (top.value.percent >= DubtitleStatus.AUTO_SWITCH_PERCENT && top.value.heardWords >= DubtitleStatus.SWITCH_WORDS)
         val settled = top.value.heardWords >= DubtitleStatus.CONFIDENT_WORDS ||
+            strongMatchReady ||
             (top.value.heardWords >= DubtitleStatus.SWITCH_WORDS && top.value.percent - runnerUpPercent >= DubtitleStatus.CLEAR_LEAD)
+        if (settled) {
+            DubtitleStatus.hunting = false
+        }
         DubtitleStatus.publishMeter(
             when {
                 settled && top.value.percent >= DubtitleStatus.DUBTITLE_PERCENT ->
@@ -1070,8 +1077,11 @@ internal class AudioSubtitleSyncController(
     private fun maybeUseDubtitle(bestKey: String, best: DubtitleScorer.Score, scores: Map<String, DubtitleScorer.Score>) {
         val current = session ?: return
         val runnerUp = scores.filterKeys { it != bestKey }.values.maxOfOrNull { it.percent } ?: 0
-        // A clear winner (35+ points ahead of every other subtitle) is trusted from the first 25 words.
+        val strongMatchReady =
+            (best.percent >= DubtitleStatus.INSTANT_LOCK_PERCENT && best.heardWords >= DubtitleStatus.INSTANT_LOCK_WORDS) ||
+                (best.percent >= DubtitleStatus.AUTO_SWITCH_PERCENT && best.heardWords >= DubtitleStatus.SWITCH_WORDS)
         val sure = best.heardWords >= DubtitleStatus.CONFIDENT_WORDS ||
+            strongMatchReady ||
             (best.heardWords >= DubtitleStatus.SWITCH_WORDS && best.percent - runnerUp >= DubtitleStatus.CLEAR_LEAD)
         if (best.percent < DubtitleStatus.AUTO_SWITCH_PERCENT || !sure) return
         if (bestKey == current.key) {

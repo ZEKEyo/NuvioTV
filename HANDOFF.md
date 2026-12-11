@@ -70,8 +70,14 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
   - GitHub REST works. GraphQL (`gh release list` and similar) is blocked, so use `gh api repos/...`.
   - Repo settings writes and release edits were refused.
 
-## Current state (2026-12-10)
+## Current state (2026-12-11)
 - **Android TV: `sift-19` is the latest live release** on `dev` (published 2026-12-10 10:15 UTC, commit `0a53b5e23`).
+- **Pushed for `sift-20` (building on GitHub Actions, 100% parity with `ios-sift-13`, verified locally with `:app:testFullDebugUnitTest`):**
+  - **Upgraded AI Auto-generated dubtitle (`AutoDubtitle.kt`, `PlayerRuntimeControllerSift.kt`, `PlayerScreen.kt`):** look-ahead formatted 2-line captions with proper-noun/character-name & punctuation alignment from original episode subtitles, working even when "Disable profanity filter for anime" is ON.
+  - **Dubtitle 80–100% instant lock & auto-switch (`DubtitleStatus.kt`, `AudioSubtitleSyncController.kt`):** lowers `AUTO_SWITCH_PERCENT` to 80%, locks cleanly even when duplicate addons tie at 100%, and dismisses the corner meter properly.
+  - **Subtitle sort order (`SubtitleSelectionOverlay.kt`):** Built-in at top → Best match dubtitle → Auto-generated dubtitle (AI) → Sift subtitles → Last used → Other dubtitles → Rest.
+  - **Last Used source updates immediately on switch (`SiftLastUsed.kt`, `StreamScreenViewModel.kt`, `PlayerRuntimeControllerPlaybackEvents.kt`):** adds reactive `SiftLastUsed.revision`, remembers source on in-player source/episode switch, and immediately re-sorts the stream list.
+  - **±10 s skip pause fix (`PlayerRuntimeControllerSift.kt`), tighter non-Sift word estimation (`SiftEngine.java`), raw timestamp chapter title filter (`PlayerScreen.kt`), and matching default settings (`PlayerSettingsDataStore.kt`, `AudioSyncSettings.kt`, `SiftSettingsContent.kt`).**
 - **Shipped in `sift-19` (full Mobile/TV parity):**
   - **Fixed profile picture syncing (`ServerConfigurationStore.kt`, `AvatarRepository.kt`):** falls back to `"$backendUrl/storage/v1/object/public/avatars"` when `BuildConfig.AVATAR_PUBLIC_BASE_URL` is blank (matching `NuvioMobile-Sift` so Supabase profile avatars load properly).
   - **Anime classifier + Anime-only Dubtitles + "Disable profanity filter for anime" (`SiftContentClassifier.kt`, `PlayerSettingsDataStore.kt`, `PlayerRuntimeControllerSift.kt`, `PlayerRuntimeControllerAutomaticSubtitleSync.kt`):** skips dubtitle hunting and the corner meter on live-action movies/shows, and adds **"Disable profanity filter for anime"** (turns off profanity censoring/muting on anime while keeping AudioSync & Dubtitles running).

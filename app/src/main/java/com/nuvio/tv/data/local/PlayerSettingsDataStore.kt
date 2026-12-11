@@ -153,23 +153,23 @@ data class SubtitleStyleSettings(
     val showOnlyPreferredLanguages: Boolean = true,
     val stripSdh: Boolean = true,
     /** Sift: censor profanity in subtitles and mute it in the audio. */
-    val cleanSwears: Boolean = false,
+    val cleanSwears: Boolean = true,
     /** Sift: listen to the audio so only the profanity word itself is muted (needs the speech model). */
     val cleanSwearsListen: Boolean = true,
     /** Sift: transcribe all speech, catching profanity the subtitles leave out (uses more processing). */
-    val cleanSwearsListenAll: Boolean = false,
+    val cleanSwearsListenAll: Boolean = true,
     /** Sift: how many subtitles each addon may list per language (0 = all). Built-in subtitles are always listed. */
     val subtitlesPerAddon: Int = 0,
     /** Sift: tell the recogniser which profanity the subtitles say is coming. */
     val siftExpectSwears: Boolean = true,
     /** Sift: in noisy scenes, mute the whole line when profanity can't be pinpointed. */
-    val siftNoisyWholeLine: Boolean = true,
+    val siftNoisyWholeLine: Boolean = false,
     /** Sift: listen again to each muted spot to fix leaks and cut-off words (heavy). */
     val siftVerifyMutes: Boolean = false,
     /** Sift: hold playback briefly after a start or seek so the recogniser gets ahead. */
-    val siftHeadStart: Boolean = false,
+    val siftHeadStart: Boolean = true,
     /** Sift: disable profanity censoring & muting when watching anime (keeps Dubtitles & AudioSync on). */
-    val siftDisableProfanityForAnime: Boolean = false,
+    val siftDisableProfanityForAnime: Boolean = true,
     /** Sift: list anime sources that look like English dubs (Dual Audio, Dub) first. */
     val siftPreferDubSources: Boolean = true,
     /** Sift: list the source and subtitle used last for the show first, marked "Last used". */
@@ -1316,15 +1316,15 @@ class PlayerSettingsDataStore @Inject constructor(
                             prefs[subtitleSecondaryLanguageKey]?.let(::normalizeSelectableLanguageCode) == SUBTITLE_LANGUAGE_FORCED,
                         showOnlyPreferredLanguages = prefs[subtitleShowOnlyPreferredLanguagesKey] ?: true,
                         stripSdh = prefs[subtitleStripSdhKey] ?: false,
-                        cleanSwears = prefs[cleanSwearsKey] ?: false,
+                        cleanSwears = prefs[cleanSwearsKey] ?: true,
                         cleanSwearsListen = prefs[cleanSwearsListenKey] ?: true,
-                        cleanSwearsListenAll = prefs[cleanSwearsListenAllKey] ?: false,
+                        cleanSwearsListenAll = prefs[cleanSwearsListenAllKey] ?: true,
                         subtitlesPerAddon = prefs[subtitlesPerAddonKey] ?: 0,
                         siftExpectSwears = prefs[siftExpectSwearsKey] ?: true,
-                        siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: true,
+                        siftNoisyWholeLine = prefs[siftNoisyWholeLineKey] ?: false,
                         siftVerifyMutes = prefs[siftVerifyMutesKey] ?: false,
-                        siftHeadStart = prefs[siftHeadStartKey] ?: false,
-                        siftDisableProfanityForAnime = prefs[siftDisableProfanityForAnimeKey] ?: false,
+                        siftHeadStart = prefs[siftHeadStartKey] ?: true,
+                        siftDisableProfanityForAnime = prefs[siftDisableProfanityForAnimeKey] ?: true,
                         siftPreferDubSources = prefs[siftPreferDubSourcesKey] ?: true,
                         siftLastUsed = prefs[siftLastUsedKey] ?: true,
                         siftDubtitles = prefs[siftDubtitlesKey] ?: true,

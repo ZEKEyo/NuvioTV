@@ -312,6 +312,26 @@ class StreamScreenViewModel @Inject constructor(
             unplayable.revision.drop(1).collect { arrangeUsenetOutcomes(unplayable) }
         }
         viewModelScope.launch {
+            // Re-sort streams and move the "Last used" badge whenever the user picks a different source.
+            com.nuvio.tv.core.sift.SiftLastUsed.revision.drop(1).collect {
+                siftLastUsedSource = com.nuvio.tv.core.sift.SiftLastUsed.source(context, siftShowKey())
+                updateUiStateIfChanged { state ->
+                    if (state.allStreams.isEmpty()) return@updateUiStateIfChanged state
+                    val filter = state.selectedAddonFilter
+                    val fullFiltered = groupStreamsByProvider(
+                        if (filter == null) state.allStreams else state.allStreams.filter { it.addonName == filter }
+                    )
+                    streamFilterFullList = fullFiltered
+                    val paginated = if (fullFiltered.size > STREAM_FILTER_PAGE_SIZE) {
+                        fullFiltered.subList(0, STREAM_FILTER_PAGE_SIZE)
+                    } else {
+                        fullFiltered
+                    }
+                    state.copy(filteredStreams = paginated)
+                }
+            }
+        }
+        viewModelScope.launch {
             _uiState
                 .map { state -> state.directAutoPlayMessage to state.directAutoPlayProgress }
                 .distinctUntilChanged()
@@ -1115,6 +1135,7 @@ class StreamScreenViewModel @Inject constructor(
 
     private fun rememberLastUsedSource(stream: com.nuvio.tv.domain.model.Stream) {
         com.nuvio.tv.core.sift.SiftLastUsed.rememberSource(context, siftShowKey(), stream.addonName, siftStreamText(stream))
+        siftLastUsedSource = com.nuvio.tv.core.sift.SiftLastUsed.source(context, siftShowKey())
     }
 
     /** Nuvio Sift: anime ids (Kitsu, MAL, AniList), the anime type, or an "Anime" genre. */

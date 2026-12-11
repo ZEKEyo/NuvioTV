@@ -1,6 +1,10 @@
 package com.nuvio.tv.core.sift
 
 import com.nuvio.tv.data.local.SubtitleStyleSettings
+import com.nuvio.tv.ui.screens.player.dubtitle.AutoDubtitle
+import com.nuvio.tv.ui.screens.player.dubtitle.DubtitleStatus
+import com.nuvio.tv.ui.screens.player.sift.CleanCue
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -53,5 +57,38 @@ class SiftContentClassifierTest {
         assertFalse(style.effectiveCleanProfanity(isAnime = true))
         assertTrue(style.effectiveDubtitles(isAnime = true))
         assertTrue(style.showOnlyPreferredLanguages)
+    }
+
+    @Test
+    fun defaultTestingSettingsAndAutoDubtitleFormattingMatchMobile() {
+        val defaults = SubtitleStyleSettings()
+        assertTrue(defaults.cleanSwears)
+        assertTrue(defaults.cleanSwearsListen)
+        assertTrue(defaults.cleanSwearsListenAll)
+        assertFalse(defaults.siftNoisyWholeLine)
+        assertTrue(defaults.siftHeadStart)
+        assertTrue(defaults.siftDisableProfanityForAnime)
+        assertTrue(defaults.siftDubtitles)
+        assertTrue(defaults.siftDubtitlesAnimeOnly)
+        assertTrue(defaults.siftDubtitleAutoSwitch)
+        assertEquals(0, defaults.subtitlesPerAddon)
+        assertEquals(80, DubtitleStatus.AUTO_SWITCH_PERCENT)
+
+        AutoDubtitle.clearReference()
+        AutoDubtitle.setReferenceCues(
+            listOf(CleanCue(10_000_000L, 14_000_000L, "Hey Gon, where is Killua?"))
+        )
+        val formatted = AutoDubtitle.formatCue(
+            words = listOf(
+                Triple(10_200_000L, 10_400_000L, "dont"),
+                Triple(10_500_000L, 10_800_000L, "leave"),
+                Triple(10_900_000L, 11_300_000L, "kilua"),
+            ),
+            startUs = 10_200_000L,
+            endUs = 11_300_000L,
+        )
+        assertTrue(formatted, formatted.startsWith("Don't leave"))
+        assertTrue(formatted, formatted.contains("Killua"))
+        AutoDubtitle.clearReference()
     }
 }
