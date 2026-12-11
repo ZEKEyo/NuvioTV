@@ -1,14 +1,14 @@
 # Sift handoff (read this first)
 
-Context for any developer or AI agent picking up Sift. Last updated 2026-12-10.
+Context for any developer or AI agent picking up Sift. Last updated 2026-12-11.
 
 Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
 - **This repo (`ZEKEyo/NuvioTV-Sift`, branch `dev`)** is the Android TV app and the hub for every platform.
 - **`ZEKEyo/NuvioMobile-Sift`, branch `cmp-rewrite`,** is the iPhone app. See its own `HANDOFF.md`.
 
 ## Flagship features
-1. **Profanity filter.** Censors subtitle text and mutes swears in the audio, with word-exact muting from on-device speech recognition. Shipped on Android TV.
-2. **Dubtitles.** Finds the English subtitle file that matches the English *dub* audio, not the original-language script. Early, shipped on Android TV.
+1. **Profanity filter.** Censors subtitle text and mutes profanity in the audio, with word-exact muting from on-device speech recognition. Shipped on Android TV & iPhone.
+2. **Dubtitles.** Finds the English subtitle file that matches the English *dub* audio, plus AI Auto-Dubtitle & shared Vercel cache. Shipped on Android TV & iPhone.
 3. **Nudity and sex scene skipping.** Planned, not started.
 
 ## Working rules (from the owner)
@@ -71,11 +71,11 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
   - Repo settings writes and release edits were refused.
 
 ## Current state (2026-12-11)
-- **Android TV: `sift-20` is the latest live release** on `dev` (published 2026-12-11 09:51 UTC, commit `f7b545f27`).
-- **iPhone: `ios-sift-14` is live** (published 2026-12-11 10:10 UTC, commit `af9936bd`).
+- **Android TV: `sift-21` is the latest live release** on `dev` (published 2026-12-11 10:42 UTC; run `48763691319`, commit `643e8fa55`).
+- **iPhone: `ios-sift-15` is the latest live release** on `cmp-rewrite` (published 2026-12-11 10:48 UTC; run `48763683458`, commit `8d1686db`).
 - **Sift Addon & Dubtitle Hub (`https://sift-nuvio.vercel.app` v1.2.0):** deployed LIVE to production on Vercel (`dpl_5yXfU7nQMHDiMye1BJFyxhT1mNZo`) with Vercel Blob store `sift-dubtitles` (`store_JBmLmc4xd8VEyLeT`).
-- **Pushed for `sift-21` (100% parity with `ios-sift-15` + `sift-addon` v1.2.0 — building on GitHub Actions, verified locally with `:app:testFullDebugUnitTest`):**
-  - **Upgraded `sift-addon/` (v1.2.0 — already deployed live to Vercel):** `lib/dubtitles.js` (ARM v2 Kitsu→IMDb/TMDB mapping, multi-source OpenSubtitles-v3 + optional SubDL `hi=1` + Wyzie CC/SDH ranking, pure-Node `.zip` extractor, raw uncensored dubtitle variant), `lib/cache.js` (Vercel Blob shared AI Dubtitle Cache `POST/GET /dubtitle`), updated `lib/configure.js`, `lib/home.js`, and `test.js`.
+- **Shipped in `sift-21` (100% parity with `ios-sift-15` + `sift-addon` v1.2.0):**
+  - **Upgraded `sift-addon/` (v1.2.0 — live on Vercel):** `lib/dubtitles.js` (ARM v2 Kitsu→IMDb/TMDB mapping, multi-source OpenSubtitles-v3 + optional SubDL `hi=1` + Wyzie CC/SDH ranking, pure-Node `.zip` extractor, raw uncensored dubtitle variant), `lib/cache.js` (Vercel Blob shared AI Dubtitle Cache `POST/GET /dubtitle`), updated `lib/configure.js`, `lib/home.js`, and `test.js`.
   - **AI Dubtitle `.srt` export & shared Vercel cache upload (`AutoDubtitle.kt`, `SiftDubtitleCacheUploader.kt`, `PlayerSettingsDataStore.kt`, `PlaybackSettingsViewModel.kt`, `SiftSettingsContent.kt`, `PlayerRuntimeControllerSift.kt`):** records formatted AI dubtitle cues into a full `.srt` transcript, automatically uploads completed episodes (`>= 25` cues) to `https://sift-nuvio.vercel.app/dubtitle` (controlled by **Save & share AI dubtitles**, ON by default), and adds **Copy last AI dubtitle (.srt)** under Diagnostics.
 - **Shipped in `sift-20` (100% parity with `ios-sift-14`):**
   - **Upgraded AI Auto-generated dubtitle (`AutoDubtitle.kt`, `PlayerRuntimeControllerSift.kt`, `PlayerScreen.kt`):** look-ahead formatted 2-line captions with proper-noun/character-name & punctuation alignment from original episode subtitles, working even when "Disable profanity filter for anime" is ON.
@@ -97,7 +97,7 @@ Sift is an unofficial fork of Nuvio. It adds family-friendly viewing to Nuvio.
 - **The README** is the hub: flagship features, a Get Sift table (Android TV, iPhone test builds, Apple TV planned, addon), extra features and a planned list.
 
 ## Next priorities, in order
-1. **Test `ios-sift-12` (iPhone 17 Pro) and `sift-19` (Android TV):** verify Dubtitles on anime (and hidden on live-action movies), tight word-exact muting past 1:23:50 on non-Sift addons, unified Nuvio Sift tab, wrong-episode filter + `shown/total` badges, iOS Buffer & Parallel Downloads, and TV profile avatar sync.
+1. **Test `ios-sift-15` (iPhone 17 Pro) and later `sift-21` (Android TV):** verify zero-overhead built-in MKV dubtitle scoring, AI Auto-Dubtitle `.srt` export & shared Vercel cache (`sift-nuvio.vercel.app`), 80–100% auto-switch & 4 s meter fade-out, reactive `LAST USED` updates, `±10 s` skip fix, and updated defaults.
 2. **Deeper cleanup & optimization pass** across both `NuvioTV-Sift` and `NuvioMobile-Sift`.
 3. **Optional:** mirror iPhone releases to this repo's releases page. This needs a PAT secret from the owner, with a walkthrough when asked.
 
